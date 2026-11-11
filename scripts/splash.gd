@@ -1,7 +1,7 @@
 class_name Splash
 extends Node2D
 ## Pantalla de inicio: aparece el logo de Godot, luego llega el slime y se lo
-## "come" con un estallido, salta de felicidad y todo se funde a negro para pasar al menú.
+## "come" con un estallido, salta de felicidad y pasa al menú (la transición la hace SceneManager).
 ## Un toque / clic / tecla la salta.
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
@@ -12,8 +12,6 @@ const LOGO_POS := Vector2(640.0, 235.0)
 @export var LOGO_HEIGHT := 200.0
 const SLIME_POS := Vector2(640.0, 470.0)
 const SLIME_SCALE := Vector2(0.8, 0.8)
-## El menú lo lee para hacer su propio fundido de entrada (viene desde negro)
-static var fade_menu := false
 
 var _going := false
 var _age := 0.0
@@ -126,13 +124,9 @@ func _play() -> void:
 	_go()
 
 
-## Funde a negro y pasa al menú principal.
+## Pasa al menú principal. La transición (iris + pantalla de carga) la hace SceneManager.
 func _go() -> void:
 	if _going:
 		return
 	_going = true
-	fade_menu = true
-	var t := create_tween()
-	t.tween_property(black, "color:a", 1.0, 0.35)
-	await t.finished
-	get_tree().change_scene_to_file(MENU_SCENE)
+	SceneManager.change_scene(MENU_SCENE, 0.3)

@@ -173,4 +173,4 @@ func is_dialog_open() -> bool:
 
 
 func _go_to_menu() -> void:
-	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	SceneManager.change_scene("res://scenes/main_menu.tscn", 0.3)

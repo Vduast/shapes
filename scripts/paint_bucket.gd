@@ -160,6 +160,8 @@ func _end_drag() -> void:
 
 func _spawn_drop(pos: Vector2, velocity: Vector2, size: float, life: float = 0.6) -> void:
 	var d = DROP.instantiate()
-	get_tree().current_scene.add_child(d)
+	# La escena activa la lleva SceneManager (current_scene del árbol es la raíz App)
+	var host: Node = SceneManager.current if SceneManager.current != null else get_tree().current_scene
+	host.add_child(d)
 	d.global_position = pos
 	d.launch(_color, size, velocity, life)

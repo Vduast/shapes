@@ -1,6 +1,6 @@
 # SHAPES
 
-Juego educativo 2D para niños desarrollado con **Godot Engine 4.7 (GDScript)**. Un slime con un globo de pensamiento **pide una figura** (círculo, cuadrado, triángulo, estrella o corazón) y, según el nivel, también un **color**. El jugador arrastra la figura hasta el slime; en los niveles avanzados primero tiene que **pintarla con botes de pintura de colores primarios y mezclarlos** (rojo + amarillo = naranja, etc.). Todo el dibujo del juego es **procedural**: no hay una sola imagen, cada figura, el slime (**con ojos y boca que cambian de cara según lo que pasa**), los botes, el borrador, los globos, el menú y los efectos se dibujan con **shaders** (campos de distancia con signo, SDF) sobre `ColorRect`.
+Juego educativo 2D para niños desarrollado con **Godot Engine 4.7 (GDScript)**. Un slime con un globo de pensamiento **pide una figura** (círculo, cuadrado, triángulo, estrella o corazón) y, según el nivel, también un **color**. El jugador arrastra la figura hasta el slime; en los niveles avanzados primero tiene que **pintarla con botes de pintura de colores primarios y mezclarlos** (rojo + amarillo = naranja, etc.), y puede **borrar** las figuras que le sobren con un borrador que se arrastra como un bote. Está pensado para niños que aún no leen: el juego va **prácticamente sin texto** (solo el título y los números de nivel; menús, avisos y ayudas son iconos y dibujos) y una mano fantasma enseña cada jugada. Todo el dibujo del juego es **procedural**: salvo el logo de Godot de la pantalla de inicio no hay una sola imagen; cada figura, el slime (**con ojos y boca que cambian de cara según lo que pasa**), los botes, el borrador, los globos, los iconos, el menú y los efectos se dibujan con **shaders** (campos de distancia con signo, SDF) sobre `ColorRect`.
 
 ---
 
@@ -29,35 +29,42 @@ Juego educativo 2D para niños desarrollado con **Godot Engine 4.7 (GDScript)**.
    - [paint_drop.gd](#paint_dropgd)
    - [hud.gd](#hudgd)
    - [confirm_dialog.gd](#confirm_dialoggd)
+   - [scene_manager.gd](#scene_managergd)
+   - [splash.gd](#splashgd)
    - [main_menu.gd](#main_menugd)
    - [menu_slime.gd](#menu_slimegd)
    - [cream_button.gd](#cream_buttongd)
    - [animated_title.gd](#animated_titlegd)
+   - [icons.gd](#iconsgd)
+   - [screen_fit.gd](#screen_fitgd)
+   - [safe_area.gd](#safe_areagd)
+   - [background.gd](#backgroundgd)
    - [level_select.gd](#level_selectgd)
    - [save_data.gd](#save_datagd)
    - [sound_manager.gd](#sound_managergd)
 9. [Escenas: cómo funciona cada una](#escenas-cómo-funciona-cada-una)
 10. [Shaders y efectos visuales](#shaders-y-efectos-visuales)
 11. [Técnicas de animación usadas](#técnicas-de-animación-usadas)
-12. [Cambios recientes y notas conocidas](#cambios-recientes-y-notas-conocidas)
 
 ---
 
 ## Descripción general
 
-SHAPES es un juego de arrastrar y soltar con **once niveles** progresivos (formas, colores primarios, mezclas una por una, marrón y un nivel final sin fin), precedido por un **menú principal** animado:
+SHAPES es un juego de arrastrar y soltar con **catorce niveles** progresivos (formas, colores primarios, mezclas una por una, un nivel de descanso sin pintura, marrón, rachas de color, estrellas y corazones, un nivel relámpago, un "todo junto" y un nivel final sin fin). Arranca con una **pantalla de inicio** (el slime se come el logo de Godot) y sigue un **menú principal** animado. Todas las pantallas viven dentro de una escena raíz persistente (`SceneManager`) que las intercambia con una **transición de iris y una pantalla de carga**, sin pasar nunca por una escena vacía:
 
 - Un **slime** (`Monster`) en el centro de la pantalla muestra en un globo de pensamiento la figura (y el color) que quiere comer. Tiene **cara** (ojos y boca dibujados por shader) que cambia según lo que ocurre: se emociona cuando le acercas una figura, mastica y se pone feliz al comer, festeja al subir de nivel, se entristece si rechaza, se sorprende si lo tocan en el menú y se duerme si pasa mucho rato sin actividad. Parpadea y sigue el ratón con la mirada.
-- Una **bandeja** (`ShapeTray`) en la parte inferior ofrece solo las figuras que pide el nivel actual (3 en el nivel 1, las 5 desde el nivel 2 y solo estrella y corazón en el nivel 9): al sacar una, la bandeja repone otra igual. Las figuras de la bandeja **reaccionan al pasar el ratón** (crecen, se menean y se iluminan).
-- Una **paleta** (`Palette`) a la derecha con 3 botes de pintura (rojo, amarillo, azul) y un bote de "Limpiar". Se activa a partir del nivel 3.
-- Un **borrador** (`Eraser`) a la izquierda para deshacerse de las figuras que sobran.
-- Un **menú de niveles** (`level_select.tscn`) que se arma solo a partir de `GameData.STAGES` y un **guardado** (`SaveData`) del nivel más alto alcanzado: el botón *Jugar* pasa a *Continuar* y los niveles se desbloquean al llegar a ellos.
-- **Sonido 100 % procedural** (clase `Sound` + `SoundManager`): efectos y música en bucle generados por código, con soporte para reemplazarlos o ampliarlos con tus propios archivos (ver [sound_manager.gd](#sound_managergd)).
+- Una **bandeja** (`ShapeTray`) en la parte inferior ofrece solo las figuras que pide el nivel actual (3 en el nivel 1, las 5 desde el nivel 2 y solo estrella y corazón en el nivel 11): al sacar una, la bandeja repone otra igual. Las figuras de la bandeja **reaccionan al pasar el ratón** (crecen, se menean y se iluminan).
+- Una **paleta** (`Palette`) a la derecha con 3 botes de pintura (rojo, amarillo, azul) y un bote blanco con brillos de "Limpiar". Se activa a partir del nivel 3 (y se oculta en el nivel 7, *Descanso*).
+- Un **borrador** (`Eraser`) a la izquierda que **se agarra y se arrastra como un bote**: al llevarlo sobre una figura suelta esta se resalta y el borrador "restriega"; al soltarlo la figura desaparece con un puf y el borrador regresa solo a su lugar.
+- Un **menú de niveles** (`level_select.tscn`) que se arma solo a partir de `GameData.STAGES` y un **guardado** (`SaveData`) del nivel más alto alcanzado y de los aciertos del nivel en curso: el botón *Jugar* retoma donde te quedaste y los niveles se desbloquean al llegar a ellos.
+- **Interfaz sin texto**: botones, avisos y ayudas usan iconos (jugar, niveles, ayuda, salir, sonido, atrás, casa, palomita, tache, basura, candado, estrella…) dibujados por un solo shader (`icon.gdshader`, clase `Icons`).
+- **Sonido 100 % procedural** (clase `Sound` + `SoundManager`): efectos y música en bucle generados por código, con soporte para reemplazarlos o ampliarlos con tus propios archivos (el proyecto ya incluye `Menu.ogg` y `Game.ogg`; ver [sound_manager.gd](#sound_managergd)).
 - Una **mano fantasma** (`TutorialGhost`) que, al empezar cada nivel, muestra sin palabras cómo cumplir lo que pide el slime (ver [tutorial_ghost.gd](#tutorial_ghostgd)).
-- Un **HUD** con el nivel, el progreso, el botón **Menú** (pide confirmación antes de salir) y un letrero grande que anuncia cada nivel nuevo.
+- Un **HUD** con una estrella con el número de nivel, una fila de **bolitas** que se llenan con los aciertos, los botones **Menú** (casa, pide confirmación antes de salir) y **Sonido** (bocina) y un letrero grande con el número de cada nivel nuevo.
+- **Adaptación a cualquier pantalla** (`ScreenFit`, `SafeArea`, `Background`): la cámara se aleja si la ventana es más chica que 1280×720, el fondo cubre toda el área visible, la paleta y el borrador se pegan a los bordes en pantallas anchas y se respetan las muescas de los celulares.
 - Mucho "juice" (sensación de gelatina): resortes que inclinan y estiran las figuras al moverlas, gotas de pintura que escurren, estallidos de chispas y un slime que respira, se agita y se aplasta al comer.
 
-> **Nota de arquitectura:** el proyecto no usa texturas ni sprites. Cada `ColorRect` lleva un `ShaderMaterial` que calcula la forma con matemáticas en el fragmento. Los datos del juego (colores, niveles, peticiones) viven en una clase estática, `GameData`, que no es un nodo ni un autoload: se usa como `GameData.STAGES`, `GameData.mask_to_color(...)`, etc. desde cualquier script.
+> **Nota de arquitectura:** el proyecto no usa texturas ni sprites (salvo el logo de Godot de la pantalla de inicio). Cada `ColorRect` lleva un `ShaderMaterial` que calcula la forma con matemáticas en el fragmento. Los datos del juego (colores, niveles, peticiones) viven en una clase estática, `GameData`, que no es un nodo ni un autoload: se usa como `GameData.STAGES`, `GameData.mask_to_color(...)`, etc. desde cualquier script. Lo mismo ocurre con `Sound`, `SaveData`, `Icons`, `ScreenFit` y `SafeArea`.
 
 ---
 
@@ -66,25 +73,32 @@ SHAPES es un juego de arrastrar y soltar con **once niveles** progresivos (forma
 | Nivel | Nombre | Qué pide el slime | Paleta | Aciertos para pasar |
 |---|---|---|---|---|
 | 1 | Formas | Solo la forma (círculo, cuadrado o triángulo), cualquier color | No | 5 |
-| 2 | Nuevas formas | Las 5 formas (llegan la estrella y el corazón), cualquier color | No | 5 |
-| 3 | Colores primarios | Forma (las 5) + color primario (rojo, amarillo o azul) | Sí | 6 |
-| 4 | Naranja | Forma + naranja (rojo + amarillo) | Sí | 4 |
-| 5 | Verde | Forma + verde (amarillo + azul) | Sí | 4 |
-| 6 | Morado | Forma + morado (azul + rojo) | Sí | 4 |
-| 7 | Solo Mezclas | Forma + naranja, verde o morado | Sí | 6 |
-| 8 | Marrón | Forma + marrón (los tres primarios) | Sí | 4 |
-| 9 | Estrellas y corazones | Solo estrella o corazón, en cualquiera de los 7 colores | Sí | 6 |
-| 10 | ¡Todo junto! | Las 5 formas + primarios y mezclas (sin marrón) | Sí | 8 |
-| 11 | Maestro de colores | Las 5 formas + los 7 colores, sin fin | Sí | ∞ (el HUD muestra ★ con los aciertos) |
+| 2 | Nuevas formas | Las 5 formas (llegan la estrella y el corazón, que salen más seguido), cualquier color | No | 6 |
+| 3 | Colores primarios | Forma (las 5) + color primario (rojo, amarillo o azul); de vez en cuando (20 %) basta la forma | Sí | 7 |
+| 4 | Naranja | Forma + naranja (rojo + amarillo), que sale la mitad de las veces; el resto repasa los primarios | Sí | 7 |
+| 5 | Verde | Forma + verde (amarillo + azul), con repaso de lo anterior | Sí | 7 |
+| 6 | Morado | Forma + morado (azul + rojo), con repaso de lo anterior | Sí | 7 |
+| 7 | Descanso | Solo la forma, sin pintura y sin tutorial: un respiro rápido | No | 5 |
+| 8 | Solo Mezclas | Forma + naranja, verde o morado (70 % de las veces); el resto, primarios | Sí | 7 |
+| 9 | Marrón | Forma + marrón (los tres primarios) en el 40 %; el resto repasa todos los colores | Sí | 6 |
+| 10 | Racha de color | Forma + color; el 60 % de las veces repite el color anterior con otra forma (un mismo bote sirve para varias figuras seguidas). Sin tutorial | Sí | 8 |
+| 11 | Estrellas y corazones | Solo estrella o corazón, en cualquiera de los 7 colores | Sí | 7 |
+| 12 | Relámpago | Las 5 formas + primarios y mezclas; casi la mitad de las peticiones (45 %) piden solo la forma. Sin tutorial | Sí | 8 |
+| 13 | ¡Todo junto! | Las 5 formas + los 7 colores (con marrón), con rachas ocasionales | Sí | 10 |
+| 14 | Maestro de colores | Igual que el 13, sin fin | Sí | ∞ (las bolitas del HUD se llenan y reinician cada 7 aciertos) |
+
+Los porcentajes salen de los campos opcionales de cada nivel (`focus_*`, `any_chance`, `keep_color_chance`); ver [Sistema de colores y niveles](#sistema-de-colores-y-niveles-gamedata).
 
 1. Mira lo que pide el globo del slime y toma la figura de la bandeja (se ilumina y se menea al pasar el ratón por encima; el cursor cambia a manita).
 2. Si pide un color: arrastra un **bote de pintura** sobre una figura suelta para pintarla (los colores se **mezclan**). El bote regresa solo a su lugar.
 3. Arrastra la figura hasta el slime y suéltala encima. Si coincide, se la come y cambia de color; si no, la rechaza y la figura sale despedida.
-4. Para borrar una figura o repintarla desde cero: suéltala sobre el **borrador**, o usa el bote **Limpiar** (vuelve la figura a blanco).
+4. Para borrar una figura o repintarla desde cero: arrastra el **borrador** (a la izquierda) sobre ella y suéltalo, o usa el bote **Limpiar** (blanco con brillos; vuelve la figura a blanco).
 5. Las figuras sueltas desaparecen solas tras 45 s sin tocarlas (parpadean durante los últimos 6 s).
-6. **Tutorial fantasma:** al empezar cada nivel aparece una mano translucida que repite 3 veces la jugada: toma la figura que pide el slime de la bandeja, la lleva a una "mesa" en el centro, la **pinta** arrastrando sobre ella los botes que hagan falta (la figura fantasma cambia de color, así se ve cómo se mezcla) y se la lleva al slime; una guía de puntitos marca el camino. Desaparece con el primer clic del jugador y vuelve a salir como ayuda si pasan 10 s sin hacer clic.
-7. **Niveles y progreso:** el juego guarda el nivel más alto que alcanzas. En el menú, **Continuar** retoma ahí y **Niveles** abre una cuadrícula con todos los niveles: los ya alcanzados se pueden repetir (con ★ los superados, y el actual brilla) y los demás aparecen bloqueados. Los niveles nuevos que añadas a `GameData` aparecen solos. **Borrar progreso** (con confirmación) vuelve a empezar.
-8. Para volver al menú, pulsa el botón **Menú** (abajo a la izquierda) o **Esc**: aparece una ventana de confirmación ("¿Volver al menú?") con **Sí, salir** y **Seguir jugando**. Esc o un clic fuera de la ventana también cancelan. Al salir se pierde el progreso (no hay guardado).
+6. **Tutorial fantasma:** al empezar cada nivel (excepto los niveles 7, 10 y 12, que lo desactivan) aparece una mano translúcida que repite 3 veces la jugada: toma la figura que pide el slime de la bandeja, la lleva a una "mesa" en el centro, la **pinta** arrastrando sobre ella los botes que hagan falta (la figura fantasma cambia de color, así se ve cómo se mezcla) y se la lleva al slime; una guía de puntitos marca el camino. Desaparece con el primer clic del jugador y vuelve a salir como ayuda si pasan 10 s sin hacer clic.
+7. **Niveles y progreso:** el juego guarda el nivel más alto que alcanzas y los aciertos del nivel en curso. En el menú, **Jugar** (el triángulo verde) retoma ahí y **Niveles** abre una cuadrícula con una tarjeta por nivel: los ya superados llevan una ★, el actual brilla y los demás aparecen con un candado. Los niveles nuevos que añadas a `GameData` aparecen solos. El botón de la basura (con confirmación) borra el progreso y vuelve a empezar.
+8. Para volver al menú, pulsa el botón **Menú** (la casa, arriba a la izquierda bajo el marcador) o **Esc**: aparece una ventana de confirmación con una casa grande, una **palomita** (salir) y un **tache** (seguir jugando). Esc, el tache o un clic fuera de la ventana cancelan. El progreso ya está guardado, así que al volver *Jugar* retoma en el nivel alcanzado.
+9. El botón de la **bocina** (junto al de Menú y en el menú principal) silencia o reactiva el sonido y la vibración.
+10. La pantalla de inicio se salta con un toque, clic o tecla.
 
 ---
 
@@ -94,12 +108,14 @@ SHAPES es un juego de arrastrar y soltar con **once niveles** progresivos (forma
 |---|---|
 | Motor | Godot Engine 4.7 (renderer Forward+) |
 | Lenguaje | GDScript |
-| Dibujo | Shaders `canvas_item` sobre `ColorRect` (SDF analíticos: sin texturas ni sprites), incluida la cara del slime |
-| Interacción | `Area2D` con `input_pickable` para agarrar; el soltado sobre el slime y el borrador se calcula por distancia (grupo `drop_target`); `get_overlapping_areas()` solo para efectos visuales y para los botes |
+| Dibujo | Shaders `canvas_item` sobre `ColorRect` (SDF analíticos: sin texturas ni sprites), incluidos la cara del slime y todos los iconos de los menús. La única imagen es `art/godot_logo.svg` de la pantalla de inicio |
+| Interacción | `Area2D` con `input_pickable` para agarrar figuras, botes y borrador; el soltado de una figura sobre el slime se calcula por distancia (grupo `drop_target`); `get_overlapping_areas()` para el resaltado de los botes y del borrador |
 | Animación | `Tween` + resortes subamortiguados calculados a mano en `_process` |
+| Cambio de pantallas | `SceneManager` (escena raíz `app.tscn`): instancia la pantalla nueva y quita la vieja dentro del mismo árbol, con transición de iris y pantalla de carga (carga en un hilo con `ResourceLoader.load_threaded_*`) |
+| Pantallas | `ScreenFit` (cámara con zoom ≤ 1), `Background` (fondo que cubre todo el área visible) y `SafeArea` (muescas y esquinas de celulares) |
 | Plugins de editor | `script-ide` (solo editor, no forma parte del juego) |
-| Alcance | Sin red, sin archivos de audio obligatorios (el sonido es procedural; se pueden añadir los tuyos en `audio/`) y sin autoloads |
-| Exportación | `export_presets.cfg` con un preset **Android** (APK arm64-v8a, `all_resources`, modo inmersivo activado) |
+| Alcance | Sin red y sin autoloads. El sonido es procedural, con música propia opcional (`audio/music/Menu.ogg` y `Game.ogg`) |
+| Exportación | `export_presets.cfg` con un preset **Android** (APK arm64-v8a, `all_resources`, modo inmersivo activado, vibración) |
 
 ---
 
@@ -108,11 +124,13 @@ SHAPES es un juego de arrastrar y soltar con **once niveles** progresivos (forma
 ```
 shapes/
 ├── scenes/                  # Escenas (.tscn)
-│   ├── main_menu.tscn       #   Menú principal (escena de arranque)
+│   ├── app.tscn             #   Escena raíz y de arranque (SceneManager): contiene la pantalla activa
+│   ├── splash.tscn          #   Pantalla de inicio (la primera que muestra SceneManager): logo de Godot + slime
+│   ├── main_menu.tscn       #   Menú principal
 │   ├── level_select.tscn    #   Menú de niveles (tarjetas creadas desde GameData.STAGES)
-│   ├── menu_slime.tscn      #   Slime del menú (cambia de color, te mira, reacciona)
-│   ├── cream_button.tscn    #   Botón crema reutilizable (menú, HUD y diálogo)
-│   ├── confirm_dialog.tscn  #   Ventana de confirmación (¿Volver al menú?)
+│   ├── menu_slime.tscn      #   Slime del menú y de la pantalla de inicio (cambia de color, te mira, reacciona)
+│   ├── cream_button.tscn    #   Botón crema reutilizable (texto o icono; menú, HUD y diálogo)
+│   ├── confirm_dialog.tscn  #   Ventana de confirmación con iconos (casa / apagado / basura + palomita y tache)
 │   ├── tutorial_ghost.tscn  #   Mano fantasma del tutorial (figura y bote fantasma incluidos)
 │   ├── main.tscn            #   Escena del juego: ensambla todo
 │   ├── background.tscn      #   Fondo animado (ColorRect + shader)
@@ -122,24 +140,26 @@ shapes/
 │   ├── shape_tray.tscn      #   Bandeja que ofrece y repone las figuras del nivel
 │   ├── color_palette.tscn   #   Tabla de pintor con los 4 botes
 │   ├── paint_bucket.tscn    #   Bote de pintura individual
-│   ├── eraser.tscn          #   Borrador
-│   ├── hud.tscn             #   Interfaz (nivel, progreso, botón Menú, diálogo)
+│   ├── eraser.tscn          #   Borrador arrastrable
+│   ├── hud.tscn             #   Interfaz (marcador, botones Menú y Sonido, diálogo)
 │   ├── paint_burst.tscn     #   Efecto: anillo + chispas
 │   └── paint_drop.tscn      #   Efecto: gota de pintura
-├── scripts/                 # Lógica en GDScript (un .gd por escena + game_data.gd, slime_face.gd, save_data.gd, sound.gd y sound_manager.gd)
-├── shaders/                 # 13 shaders .gdshader (todo el arte del juego)
+├── scripts/                 # Lógica en GDScript (29 archivos): un .gd por escena + clases auxiliares
+│                            #   (game_data, slime_face, save_data, sound, sound_manager, scene_manager, icons, screen_fit, safe_area)
+├── shaders/                 # 16 shaders .gdshader (todo el arte del juego)
+├── art/                     # godot_logo.svg (solo lo usa la pantalla de inicio)
 ├── audio/                   # (opcional) tus propios sonidos y música; ver audio/README.md
+│   └── music/               #   Menu.ogg y Game.ogg: música propia que reemplaza a la procedural
 ├── addons/script-ide/       # Plugin de editor (no afecta al juego)
 ├── fonts/                   # Tipografía BadComic (Regular e Italic) usada en botones, menús y diálogos
-├── audio/music/             # Menu.ogg y Game.ogg: música propia que reemplaza a la procedural
 ├── export_presets.cfg       # Preset de exportación a Android
-├── icon.svg
+├── icon.svg / Shapesicon.svg  # Iconos del proyecto
 └── project.godot            # Configuración del proyecto
 ```
 
 > Los archivos `*.uid` que acompañan a scripts y shaders los genera Godot 4.4+ para rastrear recursos; no se editan a mano. La carpeta `.godot/` es caché del editor (ya está en `.gitignore`) y no debe subirse al repositorio.
 >
-> Los `main.tscn*.tmp` que aparecen en `scenes/` son temporales que Godot deja al guardar; no forman parte del juego y pueden borrarse.
+> Los `main.tscn*.tmp` y `main_menu.tscn*.tmp` que aparecen en `scenes/` son temporales que Godot deja al guardar; no forman parte del juego y pueden borrarse. Lo mismo vale para la captura de pantalla `Captura de pantalla 2026-10-27 124031.png` de la raíz y la copia de `Shapesicon.svg` en `scripts/`: ningún script ni escena las usa.
 
 ---
 
@@ -148,23 +168,51 @@ shapes/
 | Parámetro | Valor |
 |---|---|
 | Nombre de la aplicación | `Shapes` |
-| Escena principal | `res://scenes/main_menu.tscn` (**Jugar/Continuar** carga `res://scenes/main.tscn`; **Niveles** carga `res://scenes/level_select.tscn`) |
+| Escena principal | `res://scenes/app.tscn` (`SceneManager`; es la única escena que el motor carga y nunca se descarga). Muestra primero `splash.tscn`; de ahí pasa a `main_menu.tscn`, y **Jugar** / **Niveles** piden `main.tscn` / `level_select.tscn` al `SceneManager`, con transición |
+| Pantalla de arranque del motor | `boot_splash/bg_color` negro y `boot_splash/show_image = false` (el motor no muestra imagen; la pantalla de inicio propia es `splash.tscn`) |
 | Guardado | `user://shapes_save.cfg` (ConfigFile) |
 | Botón Atrás (Android) | `application/config/quit_on_go_back = false`: el juego lo atiende él (`NOTIFICATION_WM_GO_BACK_REQUEST`) en el juego, el menú y el menú de niveles |
 | Permisos de Android | `permissions/vibrate = true` en `export_presets.cfg` (necesario para la vibración) |
 | Versión de Godot | `4.7` (Forward Plus) |
 | Resolución base | `1280 x 720` |
-| Modo de estiramiento | `canvas_items`, aspecto `expand` (la interfaz se escala con la ventana y, si es más ancha o más alta que 16:9, muestra espacio extra en vez de barras negras) |
+| Modo de estiramiento | `canvas_items`, aspecto `expand` (la interfaz se escala con la ventana y, si es más ancha o más alta que 16:9, muestra espacio extra en vez de barras negras; `ScreenFit` aleja la cámara si la ventana es más chica que la resolución base) |
 | Orientación (Android) | `window/handheld/orientation = 4` (horizontal por sensor: se puede girar a cualquiera de los dos lados horizontales) |
+| Compresión de texturas | `textures/vram_compression/import_etc2_astc = true` (importa texturas en ETC2/ASTC para Android) |
 | Plugin de editor habilitado | `script-ide` |
 | Motor de física 3D | `Jolt Physics` (no se usa: el juego es 2D) |
 | Driver de renderizado (Windows) | `d3d12` |
 
-El proyecto **no define autoloads, grupos globales ni acciones de entrada propias**. El sonido se usa a través de la clase estática `Sound` (`scripts/sound.gd`), que crea sola el nodo `SoundManager` y los buses de audio `Music` y `SFX` en tiempo de ejecución. El input del juego es de ratón y se procesa dentro de cada `Area2D`; la única tecla usada es `ui_cancel` (Esc), una acción que Godot ya trae: en el juego pide volver al menú, en el menú cierra "Cómo jugar", en el menú de niveles vuelve al menú y en el diálogo de confirmación cancela.
+El proyecto **no define autoloads, grupos globales ni acciones de entrada propias** (el `SceneManager` es la escena principal, no un autoload). El sonido se usa a través de la clase estática `Sound` (`scripts/sound.gd`), que crea sola el nodo `SoundManager` y los buses de audio `Music` y `SFX` en tiempo de ejecución. El input del juego es de ratón (o toque) y se procesa dentro de cada `Area2D`; la única tecla usada es `ui_cancel` (Esc), una acción que Godot ya trae: en el juego pide volver al menú, en el menú cierra "Cómo jugar" o pide confirmar la salida, en el menú de niveles vuelve al menú y en el diálogo de confirmación cancela. En la pantalla de inicio, cualquier tecla, clic o toque la salta.
 
 ---
 
 ## Arquitectura y flujo del juego
+
+### Cambio de escenas (SceneManager)
+
+El juego no usa `get_tree().change_scene_to_file()`: ese método destruye la escena actual y monta la siguiente, y entre una y otra el árbol queda sin escena. En su lugar la escena principal es `app.tscn`, un `Node` con el script `scene_manager.gd` (`SceneManager`) que **nunca se descarga**:
+
+```
+App (Node, scene_manager.gd)        escena principal del proyecto
+├── Content (Node)                  aquí vive UNA pantalla a la vez: Splash, MainMenu, LevelSelect o Main
+│   └── <pantalla activa>
+└── CanvasLayer (capa 100)          creado por código; por encima de todo
+    ├── ColorRect (iris)            transition.gdshader: círculo que se cierra y se abre
+    └── Control (pantalla de carga) slime que rebota + bolitas de progreso (progress_dots.gdshader)
+```
+
+Cada pantalla pide el cambio con `SceneManager.change_scene(ruta, min_loading)` y el administrador hace, en orden:
+
+1. **Cierra el iris** (0.38 s) y bloquea el input del viewport (`set_disable_input`), para que no se pulse nada en la pantalla que sale.
+2. **Pantalla de carga**: aparece el slime rebotando y las bolitas se llenan con el progreso real de `ResourceLoader.load_threaded_get_status()` (sin pasarse del tiempo mínimo `min_loading`, para que no parpadee si la escena carga al instante). La escena nueva se carga en un hilo.
+3. **Intercambio en el mismo frame**: se quita la escena vieja (`remove_child` + `queue_free`) y se instancia y agrega la nueva a `Content`. Nunca hay un árbol sin pantalla, y como el iris está cerrado el jugador no ve el cambio.
+4. **Abre el iris** (0.45 s) tras dejar que la escena nueva dibuje un par de frames (acomoda cámara y fondo) y devuelve el input.
+
+Notas:
+- Como la escena activa ya no es `get_tree().current_scene` (ese es `App`), el código que necesita "la escena actual" usa `SceneManager.current` (p. ej. `PaintBucket._spawn_drop`).
+- Si una escena se ejecuta sola desde el editor (F6) no existe `SceneManager`: `change_scene()` cae a `get_tree().change_scene_to_file()` y todo sigue funcionando (sin transición).
+- **Al cerrar el juego** (*Salir* del menú, Esc o botón Atrás de Android → palomita) se usa `SceneManager.quit_game()`: el mismo iris y la pantalla de carga se convierten en una despedida con el slime, en vez de cerrar de golpe.
+- Quien llama a `change_scene()` no debe esperar nada: el administrador ignora peticiones nuevas mientras hay una transición en curso (`SceneManager.is_changing()`).
 
 ### Árbol de la escena principal
 
@@ -177,30 +225,32 @@ Main (Node2D, main.gd)
 │   ├── AbsorbPoint     (Marker2D en (0, 20))
 │   └── RequestBubble   (Node2D, request_bubble.gd) pos (-205, -57)
 ├── Palette             (Node2D, color_palette.gd)  pos (1150, 136)
-│   ├── Red / Yellow / Blue / Clean   (instancias de PaintBucket, cada 130 px hacia abajo)
+│   ├── Board           (tabla de madera, palette_board.gdshader)
+│   └── Red / Yellow / Blue / Clean   (instancias de PaintBucket, cada 130 px hacia abajo)
 ├── ShapeTray           (Node2D, shape_tray.gd)     pos (640, 620)
-├── Eraser              (Area2D, eraser.gd)         pos (93, 287)
+│   └── Board           (tablero, tray.gdshader)
+├── Eraser              (Area2D, eraser.gd)         pos (93, 287)  arrastrable
 ├── TutorialGhost       (Node2D, tutorial_ghost.gd, z_index 30)  oculto hasta que Main lo lanza
 ├── HUD                 (CanvasLayer, hud.gd)
-│   ├── ScoreLabel / HintLabel / MenuButton (CreamButton)
+│   ├── ScoreLabel / HintLabel (oculto) / MenuButton (CreamButton con icono de casa)
+│   ├── (por código) estrella del marcador, bolitas de progreso, botón de sonido y letrero de nivel
 │   └── ConfirmDialog   (Control, confirm_dialog.gd)  oculto hasta pedir salir
-└── Camera2D                                        pos (643, 360)
+└── Camera2D                                        pos (643, 360), zoom ajustado por ScreenFit
 ```
 
 ### Ciclo de una jugada
 
-0. Desde el menú, **Jugar/Continuar** (`MainMenu._on_play`) deja en `SaveData.pending_stage` el nivel más alto alcanzado, desliza el panel, hace que el slime reaccione y carga `main.tscn`. **Niveles** carga `level_select.tscn`, donde elegir una tarjeta deja ese nivel en `pending_stage` y también carga `main.tscn`.
-1. `Main._ready()` toma el nivel de partida de `SaveData.pending_stage` (o del export `start_stage` si no hay), arranca la música `game`, activa el orden de picking del viewport, conecta `Monster.food_accepted` y aplica el nivel inicial (incluida la bandeja, con `tray.set_allowed_shapes()`).
+0. El motor carga `app.tscn` (`SceneManager`), que instancia `splash.tscn` (`Splash`): aparece el logo de Godot, el slime se lo come y salta de felicidad; cualquier clic, toque o tecla la salta. Luego `Splash` pide el menú a `SceneManager.change_scene()` y la transición (iris + pantalla de carga) cambia la pantalla. Desde el menú, **Jugar** (`MainMenu._on_play`) deja en `SaveData.pending_stage` el nivel más alto alcanzado, desliza el panel, hace que el slime reaccione y pide `main.tscn`. **Niveles** pide `level_select.tscn`, donde elegir una tarjeta deja ese nivel en `pending_stage` y también pide `main.tscn`.
+1. `Main._ready()` toma el nivel de partida de `SaveData.pending_stage` (o del export `start_stage` si no hay), recupera los aciertos guardados de ese nivel, arranca la música `game`, activa el orden de picking del viewport, conecta `Monster.food_accepted` y `Monster.request_changed`, acomoda la pantalla (`_fit_to_screen`) y aplica el nivel inicial (incluida la bandeja, con `tray.set_allowed_shapes()`).
 2. El `Monster` elige una petición al azar con `GameData.random_request()` y la muestra en su `RequestBubble`.
 3. Al pasar el ratón sobre una plantilla de la bandeja, esta reacciona (hover). El jugador la saca: al moverla más de 8 px deja de ser plantilla y emite `left_tray`; la `ShapeTray` crea una nueva del mismo tipo.
-4. (Niveles 2+) El jugador arrastra un `PaintBucket` sobre la figura. Al soltarlo, el bote llama a `shape.paint(mask)`: el color se **mezcla con OR de bits** y se anima una onda de color.
-5. Al soltar la figura, `Shape._end_drag()` la coloca bajo el dedo/cursor y busca, **por distancia**, qué destino del grupo `drop_target` tiene debajo (`Shape._drop_targets()`):
-   - si es el slime → `Monster.try_eat(shape)`;
-   - si es el borrador → `Eraser.erase_shape(shape)`.
-6. Si el slime la acepta: se la come (mastica y se pone feliz), cambia de color, emite `food_accepted` y `Main` suma progreso. Si el progreso alcanza la meta del nivel, sube de nivel (se guarda con `SaveData.unlock_stage`, letrero, confeti, paleta con animación y el slime festeja con `celebrate()`). Si la rechaza, pone cara triste.
-7. Al terminar de comer, el slime pide otra cosa distinta de la anterior (y mira de reojo hacia su globo). Si el nivel acaba de empezar, `Main` espera 0.8 s (1.6 s tras subir de nivel) y lanza `ghost.play(...)` con esa petición.
+4. (Niveles 3+) El jugador arrastra un `PaintBucket` sobre la figura. Al soltarlo, el bote llama a `shape.paint(mask)`: el color se **mezcla con OR de bits** y se anima una onda de color. El bote **Limpiar** (`mask = 0`) deja la figura en blanco.
+5. Al soltar la figura, `Shape._end_drag()` la coloca bajo el dedo/cursor y busca, **por distancia**, qué destino del grupo `drop_target` tiene debajo (`Shape._drop_targets()`). Hoy el único destino es el slime: `Monster.try_eat(shape)`.
+6. Si el slime la acepta: se la come (mastica y se pone feliz), cambia de color, emite `food_accepted` y `Main` suma progreso y lo guarda (`SaveData.save_progress`). Si el progreso alcanza la meta del nivel, sube de nivel (se guarda con `SaveData.unlock_stage`, letrero con el número, confeti, paleta con animación y el slime festeja con `celebrate()`). Si la rechaza, pone cara triste.
+7. Al terminar de comer, el slime pide otra cosa distinta de la anterior (y mira de reojo hacia su globo). Si el nivel acaba de empezar y tiene tutorial, `Main` espera 0.8 s (1.6 s tras subir de nivel) y lanza `ghost.play(...)` con esa petición.
 8. El tutorial se corta con el primer clic del jugador o cuando el slime come; si pasan 10 s sin clics, `Main` lo repite como ayuda.
-9. En cualquier momento, **Esc** o el botón **Menú** llaman a `HUD.request_exit()`, que abre el diálogo de confirmación; solo si se pulsa **Sí, salir** se cambia a `main_menu.tscn`.
+9. Para borrar una figura suelta, el jugador agarra el `Eraser` y lo suelta sobre ella: `Eraser._end_drag()` busca la figura pintable más cercana (a menos de 95 px) y le llama `vanish()`; después el borrador regresa a su lugar.
+10. En cualquier momento, **Esc** o el botón **Menú** llaman a `HUD.request_exit()`, que abre el diálogo de confirmación; solo si se pulsa la **palomita** se cambia a `main_menu.tscn`.
 
 ### Comunicación entre escenas
 
@@ -209,9 +259,8 @@ Las escenas se hablan por **señales hacia arriba** y **llamadas a métodos haci
 | Quién pregunta | Método que busca (`has_method`) | Qué descubre |
 |---|---|---|
 | `Monster._process` | `get_eaten` | Hay una figura encima → se emociona (`excite` y cara `EXCITED`) |
-| `Eraser._process` | `is_dragging` | Hay una figura arrastrándose encima → se resalta |
-| `PaintBucket._find_target` | `can_paint` | Figuras pintables cercanas (imán y resaltado) |
-| `Shape._end_drag` | `try_eat` / `erase_shape` | Soltó la figura sobre el slime / sobre el borrador |
+| `Eraser._find_target` y `PaintBucket._find_target` | `can_paint` | Figuras sueltas cercanas (imán y resaltado) |
+| `Shape._end_drag` | `try_eat` / `erase_shape` | Soltó la figura sobre el slime (`erase_shape` queda soportado por si otro destino lo implementa; el borrador actual no lo usa) |
 
 | Señal | Emisor | Receptor |
 |---|---|---|
@@ -220,12 +269,15 @@ Las escenas se hablan por **señales hacia arriba** y **llamadas a métodos haci
 | `left_tray(shape)` | `Shape` | `ShapeTray._on_shape_left` (repone la figura, con `bind(type)`) |
 | `request_changed(shape_type, mask)` | `Monster` | `Main._on_request_changed` (programa el tutorial del nivel) |
 | `finished` | `TutorialGhost` | *(nadie conectado)* |
-| `confirmed` / `cancelled` | `ConfirmDialog` | `HUD` (`confirmed` → `_go_to_menu`; `cancelled` no necesita receptor) |
+| `confirmed` / `cancelled` | `ConfirmDialog` | `HUD`, `MainMenu` y `LevelSelect` (`confirmed` → volver al menú, salir o borrar progreso, según quién la abrió; `cancelled` no necesita receptor) |
 | `poked` | `MenuSlime` | `MainMenu` (`title.jump`: el título hace su ola de saltos) |
+| `pressed` | `CreamButton` | Quien instancia el botón (menús, HUD, diálogo y tarjetas de niveles) |
+
+Entre escenas distintas se comparte estado con **variables estáticas**, sin autoloads: `SaveData.pending_stage` (nivel elegido en el menú) y `SceneManager.current` (la pantalla activa).
 
 ### Picking del ratón
 
-`Main._ready()` activa en el viewport `physics_object_picking_sort = true` y `physics_object_picking_first_only = true`: cuando varias `Area2D` pickable se solapan bajo el cursor, **solo la de más arriba** recibe el `_input_event`. Por eso una figura que se arrastra (con `z_index = 10` y movida al final de la lista de hijos) siempre gana sobre el resto. El `Monster` y el `Eraser` tienen `input_pickable = false`: no reciben clics, solo sirven de zona de destino.
+`Main._ready()` activa en el viewport `physics_object_picking_sort = true` y `physics_object_picking_first_only = true`: cuando varias `Area2D` pickable se solapan bajo el cursor, **solo la de más arriba** recibe el `_input_event`. Por eso una figura que se arrastra (con `z_index = 10` y movida al final de la lista de hijos) siempre gana sobre el resto, y los botes y el borrador (`z_index = 20` al arrastrarlos) ganan sobre las figuras. El `Monster` tiene `input_pickable = false`: no recibe clics, solo sirve de zona de destino. Las figuras, los botes de pintura y el borrador sí son pickables: son lo que el jugador agarra.
 
 ---
 
@@ -244,20 +296,36 @@ Los colores son una **máscara de bits** (rojo = 1, amarillo = 2, azul = 4). Pin
 | 5 | `101` | Morado | (0.58, 0.15, 0.78) | Azul + Rojo |
 | 7 | `111` | Marrón | (0.38, 0.24, 0.12) | Los tres primarios |
 
-`ANY_COLOR = -1` es el valor especial de `wanted_mask` que significa "el slime acepta cualquier color; solo importa la forma". El marrón (7) se pide en los niveles 8, 9 y 11.
+`ANY_COLOR = -1` es el valor especial de `wanted_mask` que significa "el slime acepta cualquier color; solo importa la forma". El marrón (7) se pide en los niveles 9, 11, 13 y 14.
 
 **Definición de niveles (`STAGES`):**
 
 | Campo | Significado |
 |---|---|
-| `name` | Nombre mostrado en el letrero de nivel |
-| `hint` | Texto de ayuda para el HUD |
+| `name` | Nombre del nivel (de referencia: el juego solo muestra el número) |
+| `hint` | Pista escrita del nivel (de referencia para quien edita; hoy no se muestra, porque `HUD.set_hint()` no hace nada) |
 | `shapes` | Tipos de figura que puede pedir (índices de `ShapeType`: 0 círculo, 1 cuadrado, 2 triángulo, 3 estrella, 4 corazón). **También define qué figuras ofrece la bandeja** en ese nivel |
 | `masks` | Colores que puede pedir (vacío = cualquier color) |
 | `goal` | Aciertos para pasar al siguiente nivel (`0` = nivel final, infinito; solo el último debe tenerlo) |
 | `palette` | Si se muestran los botes de pintura |
 
-**Para añadir un nivel** basta con agregar otro diccionario con esos seis campos a `STAGES` antes del último (el que tiene `goal: 0`). `Main`, `Monster`, la bandeja, el HUD, el menú de niveles y el guardado (`SaveData`) leen la lista, así que no hay que tocar nada más: el nivel nuevo aparece bloqueado en el menú de niveles hasta que el jugador llegue a él. Un campo opcional `"tutorial": false` desactiva la mano fantasma en ese nivel (por defecto está activa). En `Main` el export `start_stage` permite empezar directamente en cualquier nivel para probarlo (0 = primero).
+**Campos opcionales** (los lee `GameData.random_request()`, para que un nivel sea una mezcla que cambia de petición en petición y no "pinta todo del mismo color"):
+
+| Campo | Significado |
+|---|---|
+| `tutorial` | `false` desactiva la mano fantasma al empezar el nivel (por defecto está activa). Lo usan los niveles 7, 10 y 12 |
+| `focus_shapes` | Formas "protagonistas" del nivel: suben su probabilidad de salir (p. ej. la estrella y el corazón en el nivel 2) |
+| `focus_masks` | Colores protagonistas del nivel (p. ej. el naranja en el nivel 4); el resto de `masks` sale como repaso de lo aprendido |
+| `focus_weight` | Probabilidad (0 a 1) de que una petición use un protagonista. Por defecto 0.5 |
+| `any_chance` | Probabilidad (0 a 1) de una petición "relámpago": solo la forma, el slime acepta cualquier color (incluso sin pintar) |
+| `keep_color_chance` | Probabilidad (0 a 1) de **repetir el color de la petición anterior** con otra forma (rachas: un mismo bote sirve para pintar varias figuras seguidas) |
+
+**Cómo se elige una petición** (`GameData.random_request`):
+1. **Forma:** con probabilidad `focus_weight` sale una de `focus_shapes`; si no, cualquiera de `shapes`.
+2. **Color:** si el nivel no tiene `masks`, es `ANY_COLOR`. Si tiene, primero se prueba la **racha**: si el color anterior está en `masks` (y no era blanco), con probabilidad `keep_color_chance` se repite ese color con otra forma. Si no hay racha, con probabilidad `any_chance` es una petición relámpago (`ANY_COLOR`); si no, con probabilidad `focus_weight` sale un color de `focus_masks` y si no, cualquiera de `masks`.
+3. **Sin repetir:** en los primeros 10 intentos (de 16) se exige una forma distinta y un color distinto (salvo en una racha); en los últimos solo que no sea exactamente la misma petición.
+
+**Para añadir un nivel** basta con agregar otro diccionario con los seis campos básicos a `STAGES` antes del último (el que tiene `goal: 0`), más los opcionales que quieras. `Main`, `Monster`, la bandeja, el HUD (bolitas de progreso), el menú de niveles y el guardado (`SaveData`) leen la lista, así que no hay que tocar nada más: el nivel nuevo aparece bloqueado en el menú de niveles hasta que el jugador llegue a él. Ojo: el progreso guardado apunta **por número de nivel**, así que añadir niveles en medio cambia a qué nivel apunta lo ya guardado. En `Main` el export `start_stage` permite empezar directamente en cualquier nivel para probarlo (0 = primero).
 
 ---
 
@@ -270,13 +338,14 @@ Los colores son una **máscara de bits** (rojo = 1, amarillo = 2, azul = 4). Pin
 - `ShapeType { CIRCLE, SQUARE, TRIANGLE, STAR, HEART }` — los 5 tipos de figura (coinciden con el `shape_type` de `shape.gdshader`).
 - `RED = 1`, `YELLOW = 2`, `BLUE = 4`, `ANY_COLOR = -1`.
 - `COLORS` / `NAMES` — diccionarios `máscara → Color` y `máscara → nombre en español`.
-- `STAGES` — array con la configuración de los **11 niveles** (ver tabla de "Cómo se juega").
+- `STAGES` — array con la configuración de los **14 niveles** (ver tabla de "Cómo se juega" y los campos opcionales de la sección anterior).
 
 | Función | Descripción |
 |---|---|
 | `mask_to_color(mask)` | Devuelve el `Color` de una máscara; si no existe, el blanco (`COLORS[0]`). |
 | `mask_to_name(mask)` | Devuelve el nombre en español de la máscara, o `"?"`. |
-| `random_request(stage, last = {})` | Elige una petición `{shape, mask}` al azar según el nivel (con `clampi` sobre el índice). Si el nivel no tiene `masks`, usa `ANY_COLOR`. Intenta hasta **12 veces** no repetir la petición anterior (`last`); si no lo logra, se queda con la última. |
+| `random_request(stage, last = {})` | Elige una petición `{shape, mask}` al azar según el nivel (con `clampi` sobre el índice) y sus campos opcionales (`focus_*`, `any_chance`, `keep_color_chance`; ver arriba). Hace hasta **16 intentos** para no repetir la petición anterior (`last`); si no lo logra, se queda con la última. |
+| `_pick(pool, focus, weight)` | Elige de `pool`; con probabilidad `weight` elige de `focus` (si no está vacío). |
 
 ---
 
@@ -287,22 +356,22 @@ Los colores son una **máscara de bits** (rojo = 1, amarillo = 2, azul = 4). Pin
 
 **Exportados:** `tutorial` (activa o desactiva la mano fantasma) y `start_stage` — nivel con el que empieza (0 = primero, tope `GameData.STAGES.size() - 1`); útil para probar un nivel directamente desde el Inspector.
 
-**Variables:** `stage` (nivel actual), `progress` (aciertos en el nivel). Referencias a `$Monster`, `$Palette`, `$HUD` y `$ShapeTray`.
+**Variables:** `stage` (nivel actual), `progress` (aciertos en el nivel). Referencias a `$Monster`, `$Palette`, `$HUD`, `$ShapeTray` y `$TutorialGhost`.
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Llama a `randomize()`, activa el orden y el "solo el primero" del picking del viewport, conecta `monster.food_accepted` y aplica el nivel inicial (limitado con `clampi`). |
+| `_ready()` | Llama a `randomize()`, activa el orden y el "solo el primero" del picking del viewport, conecta `monster.food_accepted` y `monster.request_changed`, toma el nivel de `SaveData.pending_stage` (o de `start_stage`, limitado con `clampi`), recupera sus aciertos con `SaveData.saved_progress` (si ya había llegado a la meta, empieza de 0), mantiene la pantalla encendida, arranca la música `game`, guarda las posiciones originales de la paleta y el borrador, acomoda la pantalla y aplica el nivel inicial. |
 | `_input(event)` | Un clic izquierdo cancela el tutorial que estaba por salir y reinicia el contador de ayuda. |
 | `_process(delta)` | Cuenta regresiva del tutorial (`_tutorial_wait`) y, si el jugador lleva `HELP_AFTER` = 10 s sin clics, lo repite como ayuda. No corre con el diálogo de confirmación abierto. |
 | `_play_tutorial()` | Llama a `ghost.play(monster.wanted_shape, monster.wanted_mask, tray, palette, absorb_point)`. Si el slime está comiendo o hay un clic presionado, espera 0.4 s. |
 | `_on_request_changed(...)` | Con la primera petición de un nivel, programa el tutorial (`TUTORIAL_FIRST_DELAY` 0.8 s / `TUTORIAL_STAGE_DELAY` 1.6 s). |
 | `_notification(what)` | Con `NOTIFICATION_WM_GO_BACK_REQUEST` (botón Atrás de Android) llama a `hud.handle_back()`. |
 | `_exit_tree()` | Devuelve el comportamiento normal de la pantalla (`screen_set_keep_on(false)`). |
-| `_fit_to_screen()` | Al iniciar y cada vez que cambia el tamaño de la ventana: con pantallas más anchas que 1280 reparte el espacio extra pegando la paleta a la derecha y el borrador a la izquierda. |
+| `_fit_to_screen()` | Al iniciar y cada vez que cambia el tamaño de la ventana: aleja la cámara si hace falta (`ScreenFit.fit_camera`), calcula el espacio extra a lo ancho (`ScreenFit.visible_world`) y pega la paleta a la derecha y el borrador a la izquierda (`Eraser.set_home`), dejando el margen de las muescas (`SafeArea.insets`). |
 | `_unhandled_input(event)` | Con `ui_cancel` (Esc) llama a `hud.request_exit()`, que abre la confirmación. Si el diálogo ya está abierto, este Esc nunca llega aquí: el diálogo lo consume antes para cancelar. |
-| `_apply_stage(celebrate)` | Configura el nivel actual: `monster.set_stage(stage, not celebrate)`, `palette.set_enabled(cfg.palette, celebrate)`, `tray.set_allowed_shapes(cfg.shapes, celebrate)`, la pista del HUD y el progreso. Con `celebrate = true` (cambio de nivel) además llama a `monster.celebrate()` (el slime festeja con la cara grande al terminar de comer), muestra el letrero `¡Nivel N!  Nombre` y lanza el confeti. En un cambio de nivel el slime **no** cambia de petición al instante: la nueva llega cuando termina de comer. |
+| `_apply_stage(celebrate)` | Configura el nivel actual: detiene la mano, decide si este nivel lleva tutorial (`tutorial` y el campo `"tutorial"` del nivel), `monster.set_stage(stage, not celebrate)`, `palette.set_enabled(cfg.palette, celebrate)`, `tray.set_allowed_shapes(cfg.shapes, celebrate)`, `hud.set_hint(...)` y el progreso. Con `celebrate = true` (cambio de nivel) además llama a `monster.celebrate()` (el slime festeja con la cara grande al terminar de comer), muestra el letrero con el número del nivel sobre una estrella y lanza el confeti. En un cambio de nivel el slime **no** cambia de petición al instante: la nueva llega cuando termina de comer. |
 | `_update_hud()` | Envía al HUD nivel, aciertos y meta. |
-| `_on_food_accepted(...)` | Suma 1 al progreso. Si la meta es mayor que 0, se alcanzó y no es el último nivel, sube de nivel y reinicia el progreso; si no, solo actualiza el HUD. |
+| `_on_food_accepted(...)` | Detiene el tutorial, suma 1 al progreso y lo guarda (`SaveData.save_progress`). Si la meta es mayor que 0, se alcanzó y no es el último nivel, sube de nivel, reinicia el progreso y desbloquea el nuevo nivel (`SaveData.unlock_stage`); si no, solo actualiza el HUD. |
 | `_confetti()` | Instancia 6 `PaintBurst` en círculo (radio 170 px) alrededor del slime, uno por cada color [rojo, amarillo, azul, naranja, verde, morado], con escala 1.3. |
 
 ---
@@ -310,7 +379,7 @@ Los colores son una **máscara de bits** (rojo = 1, amarillo = 2, azul = 4). Pin
 ### `monster.gd`
 **Clase:** `Monster` — **Hereda de:** `Area2D`. El slime: pide, acepta/rechaza figuras y se anima a través de su shader.
 
-**Señales:** `food_accepted(shape_type, mask)`, `food_rejected(shape_type, mask)`.
+**Señales:** `food_accepted(shape_type, mask)`, `food_rejected(shape_type, mask)` y `request_changed(shape_type, mask)` (el slime pidió algo nuevo; la usa `Main` para el tutorial).
 
 **Exportado:** `start_color` (por defecto `Color(0.35, 0.75, 0.85)`) — color inicial del cuerpo.
 
@@ -328,9 +397,9 @@ Los colores son una **máscara de bits** (rojo = 1, amarillo = 2, azul = 4). Pin
 | `celebrate()` | La llama `Main` al subir de nivel: marca `_cheer` para que el bocado actual termine con la cara `CHEER` en vez de `HAPPY`. |
 | `new_request()` | Despierta al slime (`_idle_time = 0`), le hace mirar de reojo hacia el globo 1.2 s (`glance`), pide una petición con `GameData.random_request(stage, _last_request)` y la muestra en el globo. Si acepta cualquier color, la figura del globo se dibuja en blanco. |
 | `try_eat(shape)` | Punto de entrada que llama la figura al soltarse encima. Si está ocupado devuelve `false`. Compara forma y color (`ANY_COLOR` ignora el color). Acepta (`_accept`) o rechaza (`_reject`) y devuelve el resultado. |
-| `_accept(shape)` | Se marca ocupado, ordena a la figura volar al `AbsorbPoint` (`get_eaten`), cambia de color si la figura estaba pintada (una figura blanca no cambia el color del slime), emite `food_accepted` (ahí `Main` puede llamar a `celebrate()`), reproduce la secuencia de cara **masticar (0.45 s) → feliz (1.0 s)** —o **→ festejo (1.7 s)** si subió de nivel— y anima: `_excite` a 1 y bajando en 0.7 s, y `_squish` 1.0 → −0.6 → 0 (aplasta, estira y rebote elástico). Al final (~0.87 s) llama a `_finish_eating()`. |
+| `_accept(shape)` | Se marca ocupado, ordena a la figura volar al `AbsorbPoint` (`get_eaten`), cambia de color si la figura estaba pintada (una figura blanca no cambia el color del slime), emite `food_accepted` (ahí `Main` puede llamar a `celebrate()`), reproduce la secuencia de cara **masticar (0.45 s) → feliz (1.0 s)** —o **→ festejo (1.7 s)** si subió de nivel— y anima: `_excite` a 1 y bajando en 0.7 s, y `_squish` 1.0 → −0.6 → 0 (aplasta, estira y rebote elástico). Suena `eat` y, 0.42 s después, el jingle `happy` (o `levelup` si subió de nivel). Al final (~0.87 s) llama a `_finish_eating()`. |
 | `_finish_eating()` | Libera el estado ocupado y pide una nueva petición (ya con el nivel nuevo, si cambió). |
-| `_reject(shape)` | Pone cara **triste** 1.1 s, emite `food_rejected` y hace un gesto de "no" con `_squish` (0.5 → −0.3 → 0, ~0.46 s) mientras está ocupado. |
+| `_reject(shape)` | Pone cara **triste** 1.1 s, emite `food_rejected` y suena `reject` y hace un gesto de "no" con `_squish` (0.8 → −0.5 → 0, ~0.46 s) mientras está ocupado. |
 | `_change_color(to)` | Interpola el color del cuerpo del color actual al nuevo en 0.5 s con `tween_method`. |
 | `_set_body_color(c)` | Escribe el uniform `body_color` del shader. |
 
@@ -388,7 +457,7 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 | `_process(delta)` | Hace que la figura/bote fantasma siga a la mano y que esta se balancee. |
 | `_build(...)` | Construye la línea de tiempo (pasos 1 a 3 de arriba). |
 
-**Quién la lanza:** `Main` (ver `_play_tutorial`). Sale al llegar la primera petición de cada nivel, se corta con el primer clic o cuando el slime come, y reaparece como ayuda tras 10 s sin clics. Con `tutorial = false` en `Main` se desactiva por completo.
+**Quién la lanza:** `Main` (ver `_play_tutorial`). Sale al llegar la primera petición de cada nivel, se corta con el primer clic o cuando el slime come, y reaparece como ayuda tras 10 s sin clics. Con `tutorial = false` en `Main` se desactiva por completo, y con `"tutorial": false` en un nivel de `GameData` solo en ese nivel (lo usan *Descanso*, *Racha de color* y *Relámpago*).
 
 ---
 
@@ -397,7 +466,7 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 
 **Señal:** `left_tray(shape)` — se emite cuando una plantilla sale de la bandeja.
 
-**Constantes:** `BURST` (escena del estallido), `WARNING_TIME = 6.0` (segundos de parpadeo antes de desaparecer).
+**Constantes:** `BURST` (escena del estallido), `WARNING_TIME = 6.0` (segundos de parpadeo antes de desaparecer) y `DROP_RADIUS = 52.0` (radio de la figura para saber si cae sobre el slime; coincide con su colisión).
 
 **Exportados:** `shape_type` (enum: Círculo, Cuadrado, Triángulo, Estrella, Corazón), `lifetime` (45 s; 0 = nunca desaparece) y `jelly` (0 = rígida, 1 = normal, 2 = exagerada).
 
@@ -408,9 +477,9 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 | Función | Descripción |
 |---|---|
 | `setup(type, mask = 0)` | Fija tipo y color; refresca el visual si el nodo ya está listo (la bandeja la llama antes de añadirla al árbol). |
-| `is_dragging()` | `true` si se está arrastrando (lo consulta el borrador para resaltarse). |
-| `can_paint()` | `true` si no es plantilla y no está desapareciendo (lo consulta el bote de pintura). |
-| `set_highlight(value)` | Activa el uniform `selected` (contorno blanco) cuando un bote está cerca. |
+| `is_dragging()` | `true` si se está arrastrando. |
+| `can_paint()` | `true` si no es plantilla y no está desapareciendo (lo consultan el bote de pintura y el borrador). |
+| `set_highlight(value)` | Activa el uniform `selected` (contorno blanco) cuando un bote o el borrador está cerca. |
 | `paint(brush_mask)` | `0` = limpia a blanco; si no, mezcla con OR. Guarda el color anterior en `old_color`, anima `wave` 0 → 1 en 0.4 s (la onda de color), lanza un `PaintBurst`, y da un "golpe": escala 1.25 y giro aleatorio de ±0.3 rad que se recuperan con `TRANS_BACK` / `TRANS_ELASTIC`. |
 | `vanish()` | Desaparece con "puf": estallido del color actual, encoge a 0 y gira 180° en 0.35 s, y se libera. Lo llaman el borrador y el fin de la vida útil. |
 | `get_eaten(target)` | Lo llama el slime al aceptarla: vuela hasta `target` mientras se encoge (0.25 s) y se libera. |
@@ -427,7 +496,7 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 | `_on_mouse_entered()` / `_on_mouse_exited()` | Marcan `_hovered`. Al entrar sobre una plantilla (no desapareciendo) el cursor cambia a manita (`CURSOR_POINTING_HAND`); al salir vuelve a flecha. |
 | `_exit_tree()` | Si la figura se libera con el cursor encima (por ejemplo al sacarla de la bandeja y desaparecer), restaura el cursor a flecha para que no se quede la manita. |
 | `_start_drag()` | Guarda el desplazamiento entre el cursor y el centro, sube `z_index` a 10, da un saltito y se mueve al final de la lista de hijos (se dibuja por encima). |
-| `_end_drag()` | Si solo fue un clic (sin mover) no hace nada. Si se movió: golpecito de gelatina, **se coloca justo bajo el dedo/cursor** y revisa los destinos (`_drop_targets()`: nodos del grupo `drop_target` cuya distancia sea menor a `get_drop_radius() + DROP_RADIUS`, del más cercano al más lejano). El primero con `try_eat` (slime) la ofrece; si la rechaza la empuja lejos (`_push_away`); el primero con `erase_shape` (borrador) la borra. Se hace por distancia y no con `get_overlapping_areas()` porque las áreas de física se actualizan un frame tarde y fallaban al soltar rápido con el dedo (el borrador no funcionaba en Android). |
+| `_end_drag()` | Si solo fue un clic (sin mover) no hace nada. Si se movió: golpecito de gelatina, **se coloca justo bajo el dedo/cursor** y revisa los destinos (`_drop_targets()`: nodos del grupo `drop_target` cuya distancia sea menor a `get_drop_radius() + DROP_RADIUS`, del más cercano al más lejano). El primero con `try_eat` (el slime, hoy el único destino) la ofrece; si la rechaza la empuja lejos (`_push_away`); un destino con `erase_shape` la borraría (el borrador actual no lo es: se arrastra él, ver [eraser.gd](#erasergd)). Se hace por distancia y no con `get_overlapping_areas()` porque las áreas de física se actualizan un frame tarde y fallaban al soltar rápido con el dedo. |
 | `_visible_rect()` | Área visible en coordenadas del mundo (`get_canvas_transform().affine_inverse() * get_viewport_rect()`). La usa el arrastre para limitar la figura a la pantalla: con `get_viewport_rect()` a secas, en pantallas anchas había zonas inalcanzables y la figura podía salir por la derecha. |
 | `_process` (arrastrando) | Además, si pasan 0.2 s y el botón ya no está presionado (el sistema canceló el toque), suelta la figura sola. |
 | `_push_away(center)` | Si el slime la rechaza, la lanza 240 px en dirección contraria al slime (limitada a pantalla) con `TRANS_BACK`. |
@@ -465,14 +534,14 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Duplica el material y lo configura con el shader de figuras: `shape_type = 0` (círculo) con el color del bote. Rotula `"Limpiar"` o el nombre del color. |
+| `_ready()` | Duplica el material y lo configura con el shader de figuras: `shape_type = 0` (círculo) con el color del bote. Oculta su `Label` (el juego no muestra texto: el color se reconoce a simple vista) y, si es el bote blanco de `mask = 0` (**Limpiar**), le pone encima un icono de brillos (`Icons.SPARKLE`). |
 | `_input_event(...)` / `_input(event)` | Pulsar inicia el arrastre (`z_index = 20`, saltito, contorno blanco y cancela el tween de regreso); soltar lo termina. |
 | `_process(delta)` | Mientras se arrastra: busca el objetivo, sigue al ratón con **efecto imán** (si hay objetivo cercano, el destino se desplaza un 30 % hacia él), gestiona el resaltado y suelta una gotita cada 0.12 s aunque esté quieto. Siempre que se mueve (arrastrando o regresando) deja una **estela** de gotas cada `trail_spacing` px con velocidad contraria al movimiento. Inclinación y "crecer" con resortes. |
 | `_find_target()` | Devuelve la figura pintable (`can_paint()`) solapada más cercana, a menos de **70 px**, o `null`. |
 | `_set_highlight(shape, value)` | Resalta/quita el resalte de una figura con protección ante nodos liberados (`is_instance_valid`). |
 | `_process` (arrastrando) | Igual que `Shape`: si el botón ya no está presionado tras 0.2 s (toque cancelado), suelta el bote solo. |
 | `_end_drag()` | Quita resalte, si hay objetivo llama `target.paint(mask)`, lanza una **salpicadura** de 10 gotas en todas direcciones y regresa al lugar de origen con `TRANS_BACK` en 0.3 s. |
-| `_spawn_drop(pos, velocity, size, life)` | Instancia un `PaintDrop` en la escena actual, con el color del bote. |
+| `_spawn_drop(pos, velocity, size, life)` | Instancia un `PaintDrop` en la escena activa (`SceneManager.current`), con el color del bote. |
 
 ---
 
@@ -486,14 +555,22 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 ---
 
 ### `eraser.gd`
-**Hereda de:** `Area2D`. Zona de borrado. No se agarra (`input_pickable = false`): se activa cuando una figura se suelta encima.
+**Clase:** `Eraser` — **Hereda de:** `Area2D`. Borrador **arrastrable**, igual que los botes de pintura: se agarra, se lleva encima de una figura suelta y al soltarlo la borra con un "puf"; después regresa solo a su lugar. No pertenece al grupo `drop_target`.
+
+**Constante:** `REACH = 95.0` — distancia máxima (px) entre el borrador y el centro de la figura para poder borrarla.
+
+**Estado:** `home_position` (a donde regresa), `_dragging`, `_returning`, `_highlighted` (figura resaltada), `_hovered` / `_hover`, los resortes `_sway` y `_lift` y `_scrub` (0–1: qué tanto "restriega" porque está sobre una figura).
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Se añade al grupo `drop_target` y duplica el material de su `Visual`. |
-| `get_drop_radius()` | Radio dentro del cual acepta figuras: el de su colisión (60) × su escala + `DROP_LEEWAY` (24 px de margen para que sea fácil acertarle con el dedo). |
-| `_process(delta)` | Si hay una figura **arrastrándose** encima (`is_dragging()`), sube `_hover` hacia 1 (suavizado exponencial, factor 12); si no, hacia 0. Envía `hover` al shader (se ilumina y su contorno se vuelve blanco) y crece hasta un 15 % (`scale`). |
-| `erase_shape(shape)` | La llama la figura al soltarse. Ordena `shape.vanish()` y hace un meneo de goma (giro a +0.3 rad, −0.3 rad y regreso elástico a 0). |
+| `_ready()` | Duplica el material de su `Visual`, centra el pivote, guarda `home_position` y conecta `mouse_entered` / `mouse_exited` (cursor de manita al pasar encima). |
+| `set_home(pos)` | La llama `Main` al acomodar la pantalla (el lugar de reposo depende del ancho visible). Si el borrador no se está arrastrando ni regresando, también lo mueve ahí. |
+| `is_dragging()` | `true` mientras se arrastra. |
+| `_input_event(...)` / `_input(event)` | Pulsar inicia el arrastre (`z_index = 20`, saltito, sonido `pick` grave y cancela el tween de regreso); soltar el botón izquierdo en cualquier parte lo termina. |
+| `_process(delta)` | Mientras se arrastra: si el botón ya no está presionado tras 0.2 s (el sistema canceló el toque), se suelta solo; busca la figura objetivo, sigue al ratón con **efecto imán** (el destino se desplaza un 30 % hacia la figura), limitado al área visible menos 50 px (suavizado exponencial, `k = 30`), y resalta la figura con `set_highlight`. Siempre: suaviza `_hover` y `_scrub` (`k = 14` y `12`), envía `hover = max(_hover, _scrub)` al shader (se ilumina y su contorno se vuelve blanco), inclina y "levanta" el dibujo con resortes (`lift` 0.2 al arrastrar, `0.1 × _hover` en reposo) y, encima de una figura, lo hace **restregar** de lado a lado (giro senoidal de ±0.16 rad × `_scrub`). |
+| `_find_target()` | Devuelve la figura suelta (`can_paint()`) solapada más cercana, a menos de `REACH`, o `null`. Las plantillas de la bandeja no se pueden borrar. |
+| `_set_highlight(shape, value)` | Resalta o quita el resalte de una figura, con protección ante nodos liberados (`is_instance_valid`). |
+| `_end_drag()` | Quita el resalte; si hay figura al alcance, le llama `vanish()` y da un meneo de goma (`_lift_vel` y `_sway_vel`); regresa a `home_position` con `TRANS_BACK` en 0.3 s. |
 
 ---
 
@@ -527,53 +604,109 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 ---
 
 ### `hud.gd`
-> Además de lo de abajo, el HUD crea por código un **botón rápido de sonido** (`CreamButton`, "Sonido: Sí/No", junto al botón Menú) que usa `Sound.toggle_mute()`.
+**Clase:** `HUD` — **Hereda de:** `CanvasLayer`. Interfaz superpuesta y **sin texto** (los niños aún no leen): marcador, botones **Menú** (casa) y **Sonido** (bocina), letrero de nivel nuevo y diálogo de confirmación. `hud.tscn` solo trae `ScoreLabel`, `HintLabel`, `MenuButton` y `ConfirmDialog`; lo demás se crea por código en `_ready()` y todo se coloca anclado arriba a la izquierda con `_place()`.
 
-**Clase:** `HUD` — **Hereda de:** `CanvasLayer`. Interfaz superpuesta: puntuación, botón **Menú** (`CreamButton`) y el diálogo de confirmación (`ConfirmDialog`).
+**Distribución** (en unidades del diseño 1280×720): estrella con el número de nivel 80×80 en (20, 12); fila de bolitas desde (112, 22) con 48 px por bolita; botón Menú 76×76 en (24, 104) y botón de Sonido 76×76 en (112, 104). Están arriba porque abajo estorbaban a la bandeja de figuras, que se ensancha con cada nivel.
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Conecta el botón **Menú** y el `confirmed` del diálogo, y crea **por código** un `Label` grande (fuente 56, blanco con contorno morado oscuro de 14 px, centrado, ignora el ratón, transparente) para anunciar cada nivel. `_fit_banner()` le da todo el ancho visible (alto 90, y = 230) y se repite cuando cambia el tamaño de la ventana. |
-| `set_progress(level, done, goal)` | Si hay meta, muestra `Nivel N   hechos/meta`; en el nivel final (meta 0) muestra `Nivel N   ★ hechos`. |
-| `set_hint(text)` | Cambia el texto de la pista (`HintLabel`). |
+| `_ready()` | Conecta el botón **Menú** (`request_exit`) y el `confirmed` del diálogo (`_go_to_menu`). Crea **por código**: el letrero de nivel (`Label` fuente 96, blanco con contorno morado oscuro de 14 px, con una estrella `Icons.STAR` de 230 px detrás), la insignia del marcador (estrella `Icons.STAR` detrás del número, que va en azul oscuro, fuente 34), las **bolitas** de progreso (`ColorRect` con `progress_dots.gdshader`) y el botón de sonido (`CreamButton`, 76×76). Pone el icono de casa al botón Menú. Guarda las posiciones originales (`_base`) para volver a aplicar el área segura. |
+| `_place(c, x, y, w, h)` | Ancla un control arriba a la izquierda con esa posición y tamaño. |
+| `_fit_screen()` | Repite `_fit_banner()` y suma el margen de muescas y esquinas del celular (`SafeArea.insets`) a todo lo guardado en `_base`. Se llama al iniciar y cuando cambia el tamaño de la ventana. |
+| `_fit_banner()` | El letrero ocupa todo el ancho visible (alto 120, centrado en y = 215 + la mitad del alto extra de la pantalla). |
+| `set_progress(level, done, goal)` | Pone el número en `ScoreLabel` y actualiza las bolitas: `count = goal` (7 si es el nivel final, `goal = 0`) y `filled = done` (`done % 7` en el nivel final, donde se reinician); cambia el tamaño del control (48 px por bolita) y vuelve a aplicar el área segura. |
+| `set_hint(text)` | No hace nada: se conserva por compatibilidad (el juego no muestra texto de pistas). |
+| `show_banner(text)` | Muestra el letrero (solo el número del nivel sobre la estrella): alpha 1, escala 0.4 → 1 en 0.4 s (`TRANS_BACK`), se mantiene 1.6 s y se desvanece en 0.5 s. |
+| `request_exit()` | Abre el diálogo de confirmación con el icono de la casa (`confirm.ask(Icons.HOME)`). Lo llaman el botón **Menú** y `Main` al pulsar Esc. **No** cambia de escena por sí mismo. |
 | `handle_back()` | Botón Atrás de Android: cancela el aviso si está abierto; si no, llama a `request_exit()`. |
-| `_fit_screen()` | Reposiciona el letrero y deja libre el área de muescas y esquinas del celular (`SafeArea.insets`) para el marcador y los botones de abajo. |
 | `is_dialog_open()` | `true` si la ventana de confirmación está abierta (el tutorial se pausa). |
-| `request_exit()` | Abre el diálogo "¿Volver al menú?" (`confirm.ask(...)`). Lo llaman el botón **Menú** y `Main` al pulsar Esc. **No** cambia de escena por sí mismo. |
-| `_go_to_menu()` | Solo se ejecuta cuando el jugador confirma (`confirmed`): carga `res://scenes/main_menu.tscn`. |
-| `show_banner(text)` | Muestra el letrero: alpha 1, escala 0.4 → 1 en 0.4 s (`TRANS_BACK`), se mantiene 1.6 s y se desvanece en 0.5 s. |
+| `_on_sound_pressed()` / `_refresh_sound_button()` | El botón de bocina alterna el silencio general con `Sound.toggle_mute()` (también silencia la vibración) y cambia su icono entre bocina y bocina tachada. |
+| `_go_to_menu()` | Solo se ejecuta cuando el jugador confirma (`confirmed`): pide `res://scenes/main_menu.tscn` a `SceneManager` (con transición). |
 
 ---
 
 ### `confirm_dialog.gd`
-**Clase:** `ConfirmDialog` — **Hereda de:** `Control`. Ventana de confirmación con el estilo del menú (panel crema de `menu_panel.gdshader` + dos `CreamButton`). Es un `Control` de pantalla completa dentro del `HUD`: bloquea los clics hacia el juego mientras está abierta (el panel y la propia raíz tienen `mouse_filter` en *stop*) y oscurece el fondo con un `ColorRect` (`Dim`).
+**Clase:** `ConfirmDialog` — **Hereda de:** `Control`. Ventana de confirmación **sin texto**, con el estilo del menú (panel crema de `menu_panel.gdshader` + dos `CreamButton` con icono: **palomita** = sí y **tache** = no). Arriba lleva un dibujo grande (150 px, `Icons.make`) de lo que se pregunta: la casa (volver al menú), el símbolo de apagado (salir del juego) o el bote de basura (borrar progreso). Es un `Control` de pantalla completa: bloquea los clics hacia lo de abajo mientras está abierta (el panel y la propia raíz tienen `mouse_filter` en *stop*) y oscurece el fondo con un `ColorRect` (`Dim`). Lo usan el `HUD`, el menú principal y el menú de niveles.
 
-**Señales:** `confirmed` (botón *Sí*), `cancelled` (botón *No*, Esc o clic fuera del panel).
+**Señales:** `confirmed` (palomita), `cancelled` (tache, Esc o clic fuera del panel).
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Se oculta, pasa el tamaño del panel al shader (`rect_size`), centra su pivote y conecta los dos botones a `_answer(true/false)`. |
-| `ask(title, message, yes_text, no_text)` | Muestra el diálogo (los textos vacíos dejan los de la escena). Aparece con un fundido de 0.15 s y el panel crece de 0.7 a 1 con `TRANS_BACK`. Si ya está abierto no hace nada. |
+| `_ready()` | Se oculta, pasa el tamaño del panel al shader (`rect_size`), centra su pivote, crea el icono grande (por defecto la casa) y conecta los dos botones a `_answer(true/false)`. |
+| `ask(icon = Icons.HOME)` | Cambia el dibujo grande por `icon`, muestra el diálogo y suena `pop`. Aparece con un fundido de 0.15 s y el panel crece de 0.7 a 1 con `TRANS_BACK`. Si ya está abierto no hace nada. |
 | `is_open()` | `true` si está visible. |
+| `cancel()` | Lo cierra como si se hubiera pulsado el tache (lo usa el botón Atrás de Android). |
 | `_gui_input(event)` | Un clic izquierdo sobre el fondo (fuera del panel) cancela. |
 | `_unhandled_input(event)` | Con Esc y el diálogo abierto, consume el evento (`set_input_as_handled`) y cancela; así el Esc de `Main` no lo vuelve a abrir. |
 | `_answer(accepted)` | Cierra con un fundido de 0.12 s y emite `confirmed` o `cancelled`. |
+| `_kill_tween()` | Detiene el `Tween` activo para que no se pisen animaciones. |
 
 > No pausa el árbol: mientras está abierto, las figuras sueltas siguen con su cuenta regresiva de 45 s. Si prefieres congelar el juego, pon `get_tree().paused = true` en `ask()` y `process_mode = PROCESS_MODE_ALWAYS` en la escena (y devuélvelo en `_answer()`).
 
 ---
 
-### `main_menu.gd`
-**Hereda de:** `Node2D`. Menú principal (escena de arranque): panel semitransparente a la izquierda (título animado + botones **Jugar/Continuar** —el texto cambia si hay progreso guardado—, **Niveles**, **Cómo jugar**, **Salir** y un interruptor **Sonido: Sí/No** que usa `Sound.toggle_mute()`) y el slime del menú a la derecha, rodeado de figuras que flotan.
+### `scene_manager.gd`
+**Clase:** `SceneManager` — **Hereda de:** `Node`. Escena raíz persistente (`app.tscn`) que muestra una pantalla a la vez y las cambia con transición y pantalla de carga. Ver [Cambio de escenas](#cambio-de-escenas-scenemanager) para el flujo completo.
+
+**Exportado:** `first_scene` (por defecto `res://scenes/splash.tscn`) — la pantalla con la que arranca el juego (entra directa, sin transición).
+
+**Constantes:** `CLOSE_TIME` (0.38 s), `OPEN_TIME` (0.45 s), `MIN_LOADING` (0.45 s, tiempo mínimo de pantalla de carga por defecto), `COVER_COLOR` (el morado oscuro del fondo del juego), `DOT_COUNT` (6 bolitas) y `DOT_SIZE` (48 px).
+
+**Variables estáticas:** `instance` (la instancia viva; `null` si el juego se lanzó desde otra escena) y `current` (la pantalla activa, que sustituye a `get_tree().current_scene`).
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Pasa el tamaño del panel a su shader, crea las figuras decorativas, conecta los botones y la señal `poked` del slime (`title.jump`), y reproduce la entrada: el panel se desliza desde la izquierda y el slime "salta" a escena (escala 0 → 1.35 con `TRANS_ELASTIC`). |
+| `change_scene(path, min_loading = MIN_LOADING)` | *(estática)* Cambia a la escena `path` con transición y pantalla de carga. Si no hay `SceneManager` (escena lanzada sola desde el editor), usa `get_tree().change_scene_to_file()`. |
+| `quit_game()` | *(estática)* Cierra el juego con una **animación de despedida**: la música se apaga, el iris se cierra, el slime rebota (`BYE_TIME` = 1.1 s) con el jingle `happy`, se encoge hasta desaparecer con un destello (`Icons.SPARKLE`) y el sonido `pop`, y entonces llama a `get_tree().quit()`. Sin `SceneManager` cierra directo. |
+| `_quit()` | La secuencia de despedida de arriba (reutiliza la pantalla de carga sin las bolitas). Bloquea el input mientras dura. |
+| `is_changing()` | *(estática)* `true` mientras hay una transición en curso (cambio de escena o despedida). |
+| `_ready()` | Guarda `instance`, crea el nodo `Content`, arma la capa de transición por código (`_build_overlay`) e instancia `first_scene` como hija de `Content`. |
+| `_build_overlay()` | Crea un `CanvasLayer` (capa 100) con el iris (`ColorRect` + `transition.gdshader`, que ignora el ratón salvo durante la transición) y la pantalla de carga: un `Icons.SLIME` de 150 px y una fila de bolitas (`progress_dots.gdshader`), sin texto. |
+| `_process(delta)` | Con la pantalla de carga visible, hace rebotar el slime (`|sin(t · 4.5)|`, 56 px) y lo aplasta al caer, con el pivote en sus pies. |
+| `_change(path, min_loading)` | Corre la secuencia de 4 pasos: cierra el iris, muestra la carga (`_load`), quita la escena vieja e instancia la nueva en el mismo frame, espera 2 frames y abre el iris. Ignora la petición si ya hay un cambio en curso. |
+| `_load(path, min_loading)` | Pide la carga en un hilo (`ResourceLoader.load_threaded_request`), llena las bolitas con `min(progreso real, tiempo / min_loading)` y termina cuando la escena está lista **y** pasó el tiempo mínimo. Si la carga en hilo falla, usa `load()`. |
+| `_animate_iris(from, to, time, ease)` | Anima el uniform `progress` del iris con `tween_method` (`TRANS_CUBIC`). |
+| `_set_loading_visible(value)` | Muestra u oculta la pantalla de carga con un fundido de 0.15 s. |
+
+---
+
+### `splash.gd`
+**Clase:** `Splash` — **Hereda de:** `Node2D`. Pantalla de inicio (la primera que muestra `SceneManager`): sale el logo de Godot, llega el slime y se lo "come", salta de felicidad y pasa al menú. Un clic, toque o tecla la salta (pasados 0.3 s).
+
+**Secuencia** (`_play()`, con `await` y temporizadores):
+1. La pantalla se aclara desde negro (0.45 s) y aparece el logo de Godot (`art/godot_logo.svg`) con rebote (`TRANS_BACK`) y un pop; se queda meciéndose arriba.
+2. Llega el slime (el de `menu_slime.tscn`, a escala 0.8, con `TRANS_ELASTIC`) abajo en (640, 470).
+3. El slime salta hacia el logo y este se hunde dentro de él: suena `eat`, estalla un `PaintBurst` azul Godot (`478cbf`) y el slime hace `poke()`.
+4. Salta de felicidad (`happy`, rebote) y, 1.1 s después, `_go()` pide el menú a `SceneManager` (la transición de iris la pone el administrador; la pantalla ya no se funde a negro por su cuenta).
+
+**Exportado:** `LOGO_HEIGHT` (alto del logo; 200 por defecto y 300 en `splash.tscn`). **Constantes:** `MENU_SCENE`, `LOGO_PATH`, `GODOT_BLUE`, `LOGO_POS` (640, 235), `SLIME_POS` (640, 470) y `SLIME_SCALE` (0.8). El logo se carga con `load()` y no con `preload()`: si falta el archivo, la pantalla sigue sin él.
+
+| Función | Descripción |
+|---|---|
+| `_ready()` | Ajusta la cámara con `ScreenFit.fit_camera` (y de nuevo al cambiar el tamaño de la ventana), carga el logo, deja logo y slime con escala 0, pone el fundido en negro y lanza `_play()`. |
+| `_process(delta)` | Con el logo ya en su lugar (`_logo_idle`), lo hace flotar y girar con senos. |
+| `_input(event)` | Salta la pantalla con un clic, tecla o toque (si ya pasaron 0.3 s y no está saliendo). |
+| `_play()` | La secuencia de arriba; cada paso comprueba `_going` para detenerse si se saltó. |
+| `_go()` | Marca `_going` y llama a `SceneManager.change_scene(MENU_SCENE, 0.3)`. |
+---
+
+### `main_menu.gd`
+**Hereda de:** `Node2D`. Menú principal (se llega a él desde la pantalla de inicio, vía `SceneManager`): panel semitransparente a la izquierda (título animado *SHAPES* + botones con **icono**) y el slime del menú a la derecha, rodeado de figuras que flotan. Los botones son: **Jugar** (triángulo verde, el grande; retoma en el nivel más alto alcanzado), **Niveles** (cuadrícula), **Cómo jugar** (interrogación), **Salir** (apagado) y un interruptor de **Sonido** (bocina) que usa `Sound.toggle_mute()`.
+
+| Función | Descripción |
+|---|---|
+| `_ready()` | Ajusta la cámara, pasa el tamaño del panel a su shader, crea las figuras decorativas, conecta los botones y la señal `poked` del slime (`title.jump`), arma la pantalla de ayuda, pone el icono de sonido, arranca la música `menu` y reproduce la entrada: el panel se desliza desde la izquierda (0.7 s) y el slime "salta" a escena (escala 0 → 1.35 con `TRANS_ELASTIC`). |
 | `_process(delta)` | Mece las figuras decorativas (posición, giro y escala con senos desfasados por figura). |
+| `_unhandled_input(event)` | Esc cierra "Cómo jugar" o, desde el menú, pregunta si salir. |
+| `_ask_quit()` | Abre el diálogo de confirmación con el icono de apagado (`Icons.QUIT`); la palomita llama a `SceneManager.quit_game()` (despedida animada y luego cierra el juego) y el tache lo cancela. |
 | `_build_decor()` | Crea un `ColorRect` con `shape.gdshader` por cada entrada de `DECOR` (tipo, máscara de color, posición y tamaño). |
-| `_show_help(value)` | Alterna entre los botones y las instrucciones; Esc también vuelve de la ayuda. |
-| `_notification(what)` | Botón Atrás de Android: cierra "Cómo jugar" o, desde el menú, sale del juego (`quit`). |
-| `_on_play()` | Hace reaccionar al slime y al título, desliza el panel hacia afuera y a los 0.7 s carga `main.tscn`. |
+| `_build_help()` | Arma "Cómo jugar" **en dibujos** (sin texto), tres filas `[cosa] → [resultado]` con la flecha `Icons.ARROW`: una estrella → el slime (se la das de comer); un círculo rojo → un triángulo rojo (el bote pinta la figura); el borrador → un corazón tachado (se borra). Usa `_help_shape()` y `_help_eraser()` para dibujar las piezas con los mismos shaders del juego. |
+| `_show_help(value)` | Alterna entre los botones y las instrucciones. |
+| `_notification(what)` | Botón Atrás de Android: cancela el diálogo si está abierto, cierra "Cómo jugar" o, desde el menú, pregunta si salir. |
+| `_refresh_sound_label()` / `_on_sound_toggle()` | Cambian el silencio general y el icono (bocina / bocina tachada). |
+| `_on_levels()` | Desliza el panel hacia afuera (0.35 s) y pide `level_select.tscn` a `SceneManager` (carga mínima de 0.3 s). |
+| `_on_play()` | Suena `whoosh`, deja en `SaveData.pending_stage` el nivel más alto alcanzado, hace reaccionar al slime y al título, desliza el panel hacia afuera y a los 0.7 s pide `main.tscn` a `SceneManager` (pantalla de carga mínima de 0.6 s, por ser la escena más pesada). |
+| `_fit_camera()` | Aleja la cámara si la pantalla es más chica que 1280×720 para que no se recorte el menú. |
 
 ---
 
@@ -590,7 +723,16 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 ---
 
 ### `cream_button.gd`
-**Clase:** `CreamButton` — **Hereda de:** `ColorRect`. Botón crema dibujado por `menu_button.gdshader` con texto azul oscuro. Emite `pressed` al soltar el clic izquierdo con el ratón encima. Crece con el hover, se hunde al presionar y "tiembla" suave. **Exportados:** `text`, `font_size`, `disabled` (se ve apagado y no emite `pressed`; al intentar presionarlo tiembla y suena `locked`) y `emphasized` (se ve "iluminado" y respira, para destacar una opción). Suena `hover` al pasar el ratón y `click` al presionar. El texto usa la fuente `fonts/BadComic-Regular.otf` (asignada en el `Label` de `cream_button.tscn`). Lo usan el menú, el botón **Menú** del HUD y el diálogo de confirmación.
+**Clase:** `CreamButton` — **Hereda de:** `ColorRect`. Botón crema dibujado por `menu_button.gdshader` con texto azul oscuro **o con un icono** (ver [icons.gd](#iconsgd)). Emite `pressed` al soltar el clic izquierdo con el ratón encima. Crece con el hover, se hunde al presionar y "tiembla" suave. Suena `hover` al pasar el ratón y `click` al presionar. El texto usa la fuente `fonts/BadComic-Regular.otf` (asignada en el `Label` de `cream_button.tscn`). Lo usan el menú, el menú de niveles (una tarjeta por nivel), el HUD y el diálogo de confirmación.
+
+**Exportados:**
+- `text` y `font_size` — el texto del botón (se ve solo si no hay icono).
+- `icon` — número de icono de `Icons` (−1 = sin icono: se muestra `text`). Con icono, el `Label` se oculta y el script crea un `ColorRect` hijo con `icon.gdshader`, cuadrado, de ~70 % del lado corto del botón, centrado y acompañando a la cara del botón cuando se hunde (`_apply_icon()` / `_layout_icon()`).
+- `icon_tint` — color del contorno del icono (azul oscuro por defecto).
+- `disabled` — el botón se ve apagado y no emite `pressed`; al intentar presionarlo tiembla y suena `locked`.
+- `emphasized` — el botón se ve "iluminado" y respira (para destacar una opción, p. ej. el nivel actual).
+
+El botón puede ser tan chico como un icono de 76×76 (botones del HUD) o tan grande como el *Jugar* del menú (380×130).
 
 ---
 
@@ -599,29 +741,88 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 
 ---
 
+### `icons.gd`
+**Clase:** `Icons` — **Hereda de:** `RefCounted`. Fachada estática de los iconos de los menús, que dibuja `icon.gdshader` (un solo shader para todos). Sus constantes son los números de icono del shader:
+
+| Constante | Nº | Dibujo |
+|---|---|---|
+| `PLAY` | 0 | Triángulo verde |
+| `LEVELS` | 1 | Cuadrícula 3×3 con el cuadro central dorado |
+| `HELP` | 2 | Signo de interrogación |
+| `QUIT` | 3 | Símbolo de apagado |
+| `SOUND_ON` | 4 | Bocina con ondas |
+| `SOUND_OFF` | 5 | Bocina con una X roja |
+| `BACK` | 6 | Flecha a la izquierda |
+| `HOME` | 7 | Casa |
+| `CHECK` | 8 | Palomita verde |
+| `CROSS` | 9 | Tache rojo |
+| `TRASH` | 10 | Bote de basura |
+| `LOCK` | 11 | Candado |
+| `STAR` | 12 | Estrella dorada |
+| `ARROW` | 13 | Flecha a la derecha (se mece sola) |
+| `SLIME` | 14 | Slime contento |
+| `SPARKLE` | 15 | Brillos (los del bote Limpiar) |
+
+También define `SHADER` (el shader precargado) y `NAVY` (azul oscuro, el color de contorno por defecto).
+
+| Función | Descripción |
+|---|---|
+| `apply(rect, icon, tint = NAVY)` | Pone (o cambia) el icono de un `ColorRect`: si no tiene `ShaderMaterial`, le crea uno con `icon.gdshader`, y fija los uniforms `icon` y `tint`. |
+| `make(icon, size, tint = NAVY)` | Crea un `ColorRect` cuadrado con el icono ya dibujado y `mouse_filter` en *ignore* (no recibe clics). |
+
+**Quién los usa:** `CreamButton` (propiedad `icon`), el `HUD` (estrellas, casa y bocina), `ConfirmDialog` (dibujo grande), `MainMenu` (pantalla "Cómo jugar"), `LevelSelect` (cabecera, estrellas y candados) y `PaintBucket` (brillos del bote Limpiar).
+
+---
+
+### `screen_fit.gd`
+**Clase:** `ScreenFit` — **Hereda de:** `RefCounted`. Ajuste de pantalla. El juego está diseñado para 1280×720 (16:9); con cualquier otra proporción (celular 20:9, laptop 16:10, ventana angosta…) hay que garantizar que el área de diseño completa **siempre se vea** (se aleja la cámara) y que el espacio sobrante se reparta de forma ordenada (cada escena pega cosas a los bordes reales con `visible_world()`).
+
+**Constante:** `DESIGN = Vector2(1280, 720)`.
+
+| Función | Descripción |
+|---|---|
+| `zoom_for(viewport_size)` | Zoom que necesita la cámara para que quepa el área de diseño: `min(ancho / 1280, alto / 720, 1)`. Nunca acerca (máximo 1). |
+| `fit_camera(cam, viewport)` | Aplica ese zoom a la `Camera2D` de la escena actual. La usan `Main`, `Splash`, `MainMenu` y `LevelSelect` al iniciar y cada vez que cambia el tamaño de la ventana. |
+| `visible_world(cam, viewport)` | Área visible en coordenadas del mundo, tomando en cuenta posición y zoom de la cámara. Siempre es igual o mayor que 1280×720. |
+
+---
+
 ### `safe_area.gd`
-**Clase:** `SafeArea` — **Hereda de:** `RefCounted`. `SafeArea.insets(viewport)` devuelve un `Vector4(izquierda, arriba, derecha, abajo)` con los márgenes (en unidades del juego, máximo 160) que hay que dejar para no quedar bajo la muesca, las esquinas redondeadas o la barra de gestos, a partir de `DisplayServer.get_display_safe_area()`. En escritorio devuelve ceros. Lo usan `Main` (paleta y borrador) y el `HUD` (marcador y botones de abajo).
+**Clase:** `SafeArea` — **Hereda de:** `RefCounted`. `SafeArea.insets(viewport)` devuelve un `Vector4(izquierda, arriba, derecha, abajo)` con los márgenes (en unidades del juego, máximo 160) que hay que dejar para no quedar bajo la muesca, las esquinas redondeadas o la barra de gestos, a partir de `DisplayServer.get_display_safe_area()`. En escritorio devuelve ceros. Lo usan `Main` (paleta y borrador) y el `HUD` (marcador y botones de Menú y Sonido).
+
+---
+
+### `background.gd`
+**Clase:** `Background` — **Hereda de:** `ColorRect`. Fondo que siempre cubre **toda** la pantalla: el diseño es de 1280×720 y, con `stretch/aspect = expand`, los celulares más anchos muestran espacio extra a los lados.
+
+| Función | Descripción |
+|---|---|
+| `_ready()` | Duplica el material (para que cada escena tenga el suyo) y se ajusta por primera vez. |
+| `_process(delta)` | Llama a `_fit()` cada frame. |
+| `_fit()` | Calcula el área visible en coordenadas del mundo (`get_canvas_transform().affine_inverse() * get_viewport_rect()`, así funciona con o sin `Camera2D`); si cambió, pone la `position` y el `size` del nodo ahí y le pasa al shader `rect_pos` y `rect_size`, para que el dibujo no se estire. |
 
 ---
 
 ### `level_select.gd`
-**Hereda de:** `Node2D`. Menú de niveles. Una cuadrícula de 3 columnas con scroll (rueda del ratón) con **una tarjeta (`CreamButton`) por cada entrada de `GameData.STAGES`**, creada en `_build_cards()`: por eso al añadir un nivel a `GameData` aparece aquí sin tocar nada más.
+**Hereda de:** `Node2D`. Menú de niveles. Una cuadrícula de 3 columnas con scroll (rueda del ratón) con **una tarjeta (`CreamButton` de 270×100) por cada entrada de `GameData.STAGES`**, creada en `_build_cards()`: por eso al añadir un nivel a `GameData` aparece aquí sin tocar nada más. La cabecera no es un título: `_ready()` pone un dibujo de cuadrícula (`Icons.LEVELS`, 92 px) arriba del panel.
 
 | Tarjeta | Aspecto |
 |---|---|
-| Nivel ya superado (`SaveData.is_completed`) | `★ Nivel N` + nombre |
-| Nivel actual (el más alto alcanzado) | `Nivel N` + nombre, con brillo (`emphasized`) |
-| Nivel bloqueado | `Nivel N` + "Bloqueado", apagada y sin respuesta (`disabled`) |
+| Nivel ya superado (`SaveData.is_completed`) | El número (fuente 52) y una estrella dorada (`Icons.STAR`) a la derecha |
+| Nivel actual (el más alto alcanzado) | El número, con brillo que respira (`emphasized`) |
+| Nivel bloqueado | Un candado (`Icons.LOCK`), apagada y sin respuesta (`disabled`: al pulsarla tiembla y suena `locked`) |
 
 | Función | Descripción |
 |---|---|
-| `_ready()` | Conecta *Volver*, *Borrar progreso* y el diálogo de confirmación, construye las tarjetas, arranca la música `menu` y anima la entrada del panel. |
-| `_build_cards()` | Borra y vuelve a crear las tarjetas; el subtítulo muestra "Nivel alcanzado: X de N". Las tarjetas usan `mouse_filter = PASS` para que la rueda del ratón llegue al scroll. |
-| `_play_stage(index)` | Deja el nivel en `SaveData.pending_stage`, hace una salida con fundido y carga `main.tscn`. |
-| `_ask_reset()` / `_reset()` | Pide confirmación (`ConfirmDialog`) y llama a `SaveData.reset_progress()`; luego reconstruye las tarjetas. |
-| `_unhandled_input(event)` | Esc vuelve al menú principal. |
+| `_ready()` | Ajusta la cámara (`ScreenFit`), conecta *Atrás*, *Borrar progreso* (basura) y el diálogo de confirmación, pone la cabecera, construye las tarjetas, arranca la música `menu` y anima la entrada del panel (crece de 0.9 a 1 con fundido). |
+| `_build_cards()` | Borra y vuelve a crear las tarjetas. Usan `mouse_filter = PASS` para que la rueda del ratón llegue al scroll. |
+| `_scroll_to_current()` | Tras construir las tarjetas hace scroll hasta el nivel actual (`ensure_control_visible`), útil cuando hay muchos niveles. |
+| `_play_stage(index)` | Deja el nivel en `SaveData.pending_stage`, suena `whoosh`, hace una salida con fundido y pide `main.tscn` a `SceneManager`. |
+| `_go_back()` | Vuelve al menú principal (`SceneManager.change_scene`). |
+| `_ask_reset()` / `_reset()` | Pide confirmación con el icono de la basura (`confirm.ask(Icons.TRASH)`) y, si se acepta, llama a `SaveData.reset_progress()` y reconstruye las tarjetas. |
+| `_unhandled_input(event)` | Esc vuelve al menú principal (si el diálogo de borrar está abierto, él atiende el Esc). |
 | `_notification(what)` | Botón Atrás de Android: cierra el diálogo de borrar si está abierto; si no, vuelve al menú. |
-| `_scroll_to_current()` | Tras construir las tarjetas hace scroll hasta el nivel actual (`ensure_control_visible`). |
+| `_fit_camera()` | Aleja la cámara si la pantalla es más chica que 1280×720 para que no se recorte el menú. |
 
 ---
 
@@ -636,9 +837,9 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 | `saved_progress(stage)` / `save_progress(stage, count)` | Aciertos guardados dentro del nivel `stage` (0 si lo guardado es de otro nivel). `Main` los guarda con cada acierto y los recupera al continuar. |
 | `is_unlocked(i)` / `is_completed(i)` | Un nivel está desbloqueado si `i <= unlocked_stage()` y completado si `i < unlocked_stage()` (el último, al ser infinito, nunca). |
 | `reset_progress()` | Borra el progreso y conserva los ajustes. |
-| `get_setting(key, default)` / `set_setting(key, value)` | Ajustes guardados (`muted`, `music_volume`, `sfx_volume`). |
+| `get_setting(key, default)` / `set_setting(key, value)` | Ajustes guardados (`muted`, `music_volume`, `sfx_volume`, `haptics`). |
 
-> Se guarda **el nivel alcanzado** y los **aciertos dentro del nivel en curso**: al pulsar *Continuar* se retoma exactamente donde se quedó (si eliges otro nivel en el menú de niveles, empieza desde 0). En Windows el archivo queda en `%APPDATA%\Godot\app_userdata\Shapes\` (en el editor: *Proyecto → Abrir carpeta de datos de usuario*).
+> Se guarda **el nivel alcanzado** y los **aciertos dentro del nivel en curso**: al pulsar *Jugar* se retoma exactamente donde se quedó (si eliges otro nivel en el menú de niveles, empieza desde 0). En Windows el archivo queda en `%APPDATA%\Godot\app_userdata\Shapes\` (en el editor: *Proyecto → Abrir carpeta de datos de usuario*).
 
 ---
 
@@ -652,9 +853,9 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 | `click` / `hover` / `locked` | Botones (`CreamButton`): presionar, pasar el ratón, intentar abrir algo bloqueado |
 | `pick` / `drop` | Agarrar una figura / soltarla; `pick` agudo al agarrar un bote de pintura |
 | `paint` | Pintar una figura |
-| `eat` → `happy` / `levelup` | El slime come (ñam) y, 0.42 s después, jingle de alegría o de subida de nivel |
+| `eat` → `happy` / `levelup` | El slime come (ñam) y, 0.42 s después, jingle de alegría o de subida de nivel. La pantalla de inicio usa `eat` y `happy` cuando el slime se come el logo |
 | `reject` | El slime rechaza una figura |
-| `pop` | Figura que desaparece, tocar al slime del menú, abrir el diálogo de confirmación |
+| `pop` | Figura que desaparece, tocar al slime del menú, abrir el diálogo de confirmación y aparecer el logo en la pantalla de inicio |
 | `whoosh` | Al pulsar Jugar y al elegir un nivel |
 | `sparkle` | *(disponible, sin usar)* |
 
@@ -665,6 +866,7 @@ La mano fantasma del tutorial usa `pick`, `paint` y `eat` a −10 dB para no con
 **Poner tu propia música o sonidos** (ver también `audio/README.md`):
 - `audio/music/menu.ogg|mp3|wav` o `audio/music/game.ogg…` reemplazan las pistas procedurales y se ponen **en bucle solas** (`_loopable()` activa el bucle en una copia del stream).
 - `audio/sfx/<nombre>.ogg|mp3|wav` reemplaza al efecto procedural con ese nombre.
+- El proyecto ya incluye `audio/music/Menu.ogg` y `audio/music/Game.ogg`, así que hoy la música que suena es esa y no la procedural (los efectos siguen siendo procedurales).
 - La búsqueda **no distingue mayúsculas** (Android sí las distingue en sus archivos) y al arrancar imprime en consola si cada pista usa un archivo propio o la procedural (`adb logcat -s godot` en Android).
 - **Para exportar:** los archivos deben estar **importados** (Godot convierte al importar, no al exportar: mira que tengan su `.import`), y el preset debe usar *Exportar todos los recursos del proyecto* o tener marcados los de `audio/`.
 - Cualquier pista nueva: `Sound.play_music("nombre")` busca `audio/music/nombre.*`; o directamente `Sound.play_music_stream(un_AudioStream)`.
@@ -678,7 +880,7 @@ La mano fantasma del tutorial usa `pick`, `paint` y `eat` a −10 dB para no con
 | `register_stream(name, stream)` | Usa un `AudioStream` tuyo como efecto. |
 | `play_music(track)` / `play_music_stream(stream, id)` / `stop_music(fade)` | Música en bucle. Pedir la pista que ya suena no hace nada. |
 | `set_music_volume(v)` / `set_sfx_volume(v)` | Volumen lineal 0–1 por bus; se guarda en `SaveData`. |
-| `set_muted(v)` / `toggle_mute()` / `is_muted()` | Silencio general (bus `Master`); se guarda. El menú tiene un botón para esto. |
+| `set_muted(v)` / `toggle_mute()` / `is_muted()` | Silencio general (bus `Master`); se guarda. El menú principal y el HUD tienen un botón de bocina para esto. |
 
 ---
 
@@ -686,26 +888,32 @@ La mano fantasma del tutorial usa `pick`, `paint` y `eat` a −10 dB para no con
 
 Todas las escenas con material propio usan `resource_local_to_scene = true` **y además** duplican el material en `_ready()`/`launch()`. Así, cada instancia tiene sus propios uniforms (si compartieran material, pintar una figura pintaría todas).
 
+### `app.tscn` — escena raíz
+`Node` (`scene_manager.gd`, `first_scene = splash.tscn`) sin hijos en el editor: `SceneManager` crea en `_ready()` el nodo `Content` (donde instancia las pantallas) y la capa de transición. Es la escena principal del proyecto.
+
+### `splash.tscn` — pantalla de inicio
+Escena de arranque (`Node2D`, `splash.gd`). Instancia `Background` y `Slime` (`menu_slime.tscn`, en (640, 470)); un `Logo` (`Sprite2D` en (640, 235), sin textura: el script la carga de `art/godot_logo.svg`), un `Fade` (`CanvasLayer`, capa 50) con un `Black` (`ColorRect` negro de pantalla completa que ignora el ratón) y una `Camera2D` en (640, 360).
+
 ### `main_menu.tscn` — menú principal
-Escena de arranque (`Node2D`, `main_menu.gd`). Instancia `Background` y `Slime` (`menu_slime.tscn`, en (905, 420), escala 1.35), un nodo `Decor` donde el script crea las figuras que flotan y un `Panel` (`ColorRect` con `menu_panel.gdshader`) con el `Title` (`animated_title.gd`), el subtítulo, los `Buttons` (4 `CreamButton`: Jugar/Continuar, Niveles, Cómo jugar, Salir), el `SoundButton` (interruptor de sonido) y el bloque `Help` (instrucciones + botón Volver), que se alterna con los botones.
+`Node2D` (`main_menu.gd`). Instancia `Background` y `Slime` (`menu_slime.tscn`, en (905, 420), escala 1.35), un nodo `Decor` donde el script crea las figuras que flotan y un `Panel` (`ColorRect` de 500×580 con `menu_panel.gdshader`) con el `Title` (`animated_title.gd`), los `Buttons` (`PlayButton` de 380×130 y `LevelsButton`, `HelpButton` y `QuitButton` de 178×100, todos `CreamButton` con icono), el `SoundButton` (178×100, interruptor de sonido) y el bloque `Help` (los dibujos de "Cómo jugar" en `Pictos` + un `BackButton`), que se alterna con los botones. Además una `ConfirmLayer` (`CanvasLayer`) con un `ConfirmDialog` (para confirmar *Salir*) y una `Camera2D` en (640, 360).
 
 ### `menu_slime.tscn` — slime del menú
 `Node2D` (`menu_slime.gd`) con un solo `Body` (`ColorRect` 340×340 con `monster.gdshader`). Sin colisión: la detección del ratón es por distancia.
 
 ### `cream_button.tscn` — botón crema
-`ColorRect` (`cream_button.gd`, 380×80 por defecto, cursor de manita) con `menu_button.gdshader` (material local a la escena) y un `Label` hijo centrado que lleva el texto.
+`ColorRect` (`cream_button.gd`, 380×80 por defecto, cursor de manita) con `menu_button.gdshader` (material local a la escena) y un `Label` hijo centrado que lleva el texto. Si se le asigna un `icon`, el script crea por código un `ColorRect` hijo con `icon.gdshader` y oculta el `Label`.
 
 ### `confirm_dialog.tscn` — confirmación
-`Control` de pantalla completa (`confirm_dialog.gd`, oculto al inicio) con `Dim` (`ColorRect` oscuro que no captura el ratón; el clic lo recibe la raíz) y `Panel` (600×340, `menu_panel.gdshader` casi opaco, centrado por anclas) que contiene `Title`, `Message` y un `Buttons` (`HBoxContainer`) con `YesButton` y `NoButton` (instancias de `cream_button.tscn`). Está instanciada dentro de `hud.tscn`.
+`Control` de pantalla completa (`confirm_dialog.gd`, oculto al inicio) con `Dim` (`ColorRect` oscuro que no captura el ratón; el clic lo recibe la raíz) y `Panel` (600×340, `menu_panel.gdshader` casi opaco, centrado por anclas) que contiene un `Buttons` (`HBoxContainer`) con `YesButton` (icono de palomita) y `NoButton` (icono de tache), de 248×84 (instancias de `cream_button.tscn`). El dibujo grande de arriba lo crea el script. Está instanciada dentro de `hud.tscn`, `main_menu.tscn` y `level_select.tscn`.
 
 ### `level_select.tscn` — menú de niveles
-`Node2D` (`level_select.gd`) con `Background`, un `Panel` (`menu_panel.gdshader`, 1000×620) que contiene `Title`, `Subtitle`, un `Scroll` (`ScrollContainer` → `Margin` → `Grid` de 3 columnas, vacío en el editor: las tarjetas las crea el script), `BackButton` y `ResetButton` (`CreamButton`), y una `ConfirmLayer` (`CanvasLayer`, capa 10) con una instancia de `confirm_dialog.tscn`.
+`Node2D` (`level_select.gd`) con `Background`, un `Panel` (`menu_panel.gdshader`, 1000×620) que contiene un `Scroll` (`ScrollContainer` → `Margin` → `Grid` de 3 columnas, vacío en el editor: las tarjetas las crea el script), `BackButton` (flecha atrás) y `ResetButton` (basura), ambos `CreamButton` con icono; una `ConfirmLayer` (`CanvasLayer`, capa 10) con una instancia de `confirm_dialog.tscn` y una `Camera2D`. El dibujo de cabecera lo agrega el script.
 
 ### `tutorial_ghost.tscn` — mano fantasma
 `Node2D` (`tutorial_ghost.gd`) con tres nodos `Node2D` que llevan un `ColorRect` (`Body`, con `mouse_filter` en *ignore*): `ShapeGhost` (128×128, `shape.gdshader`, 75 % opaco), `BucketGhost` (90×90, `shape.gdshader`, 80 %) y `Hand` (220×220, `ghost_hand.gdshader`). El origen de `Hand` es la punta del dedo al señalar y el centro del puño al agarrar.
 
 ### `main.tscn` — escena principal del juego
-Nodo raíz `Main` (`Node2D`, `main.gd`). Instancia `Background`, `Monster` (610, 229), `Palette` (1150, 136), `ShapeTray` (640, 620), `Eraser` (93, 287), `TutorialGhost` y `HUD`, más una `Camera2D` en (643, 360). Es la única escena que conoce a todas las demás: conecta el slime con el progreso y reparte los cambios de nivel. La bandeja se llena desde `Main`: con 3 figuras (nivel 1) quedan en x = 480, 640 y 800; con 5 (niveles 2 al 8, 10 y 11) en x = 320, 480, 640, 800 y 960; y con 2 (nivel 9, estrella y corazón) en x = 560 y 720.
+Nodo raíz `Main` (`Node2D`, `main.gd`). Instancia `Background`, `Monster` (610, 229), `Palette` (1150, 136), `ShapeTray` (640, 620), `Eraser` (93, 287), `TutorialGhost` y `HUD`, más una `Camera2D` en (643, 360). Es la única escena que conoce a todas las demás: conecta el slime con el progreso y reparte los cambios de nivel. La bandeja se llena desde `Main`: con 3 figuras (nivel 1) quedan en x = 480, 640 y 800; con 5 (todos los niveles menos el 1 y el 11) en x = 320, 480, 640, 800 y 960; y con 2 (nivel 11, estrella y corazón) en x = 560 y 720. En pantallas más anchas que 16:9, `Main._fit_to_screen()` mueve la paleta y el borrador hacia los bordes.
 
 ### `background.tscn` — fondo
 Un solo `ColorRect` (1280×720 en el editor) con `background.gdshader`, el script `background.gd` y `mouse_filter = IGNORE` para no bloquear clics. El script lo **agranda cada frame para cubrir toda el área visible** (`get_canvas_transform().affine_inverse() * get_viewport_rect()`, así funciona con o sin `Camera2D`) y le pasa al shader su posición y tamaño (`rect_pos`, `rect_size`) para que el dibujo —degradado ondulante, puntos que titilan y un piso oscuro desde el 80 % de la altura del diseño— no se estire en pantallas más anchas.
@@ -727,16 +935,16 @@ Un solo `ColorRect` (1280×720 en el editor) con `background.gdshader`, el scrip
 `Node2D` (`shape_tray.gd`) con un `Board` (`ColorRect` + `tray.gdshader`) y sin figuras al inicio: `Main` la llena llamando a `set_allowed_shapes()` con las figuras del nivel. Su `shape_scene` apunta a `shape.tscn`.
 
 ### `paint_bucket.tscn` — bote de pintura
-`Area2D` (`paint_bucket.gd`) con `Collision` (círculo r=45), `Visual` (`ColorRect` de 90×90 con **el mismo `shape.gdshader`** dibujando un círculo del color del bote) y `Label` (nombre del color, debajo). Su `Area2D` es pickable (a diferencia del slime y el borrador): es lo que el jugador agarra.
+`Area2D` (`paint_bucket.gd`) con `Collision` (círculo r=45), `Visual` (`ColorRect` de 90×90 con **el mismo `shape.gdshader`** dibujando un círculo del color del bote) y `Label` (nombre del color, debajo; el script lo oculta porque el juego no muestra texto). Su `Area2D` es pickable (a diferencia del slime y el borrador): es lo que el jugador agarra.
 
 ### `color_palette.tscn` — paleta
 `Node2D` (`color_palette.gd`) con el tablero `Board` (`palette_board.gdshader`) y 4 instancias de `PaintBucket`, separadas 130 px en vertical: `Red` (mask 1), `Yellow` (2), `Blue` (4) y `Clean` (0).
 
 ### `eraser.tscn` — borrador
-`Area2D` (`eraser.gd`, `input_pickable = false`) con `Collision` (círculo r=60), `Visual` (`ColorRect` de 130×130 con `eraser.gdshader`) y `Label` "Borrador". Solo sirve de destino de soltado.
+`Area2D` (`eraser.gd`, `input_pickable = true`) con `Collision` (círculo r=60) y `Visual` (`ColorRect` de 130×130 con `eraser.gdshader`). No lleva rótulo: se reconoce por su dibujo. Se agarra y se arrastra como un bote; su posición de reposo la fija `Main` con `set_home()`.
 
 ### `hud.tscn` — interfaz
-`CanvasLayer` (`hud.gd`) con `ScoreLabel` (arriba a la izquierda, fuente 30), `HintLabel` (arriba a la derecha, fuente 18, alineado a la derecha, oculto), `MenuButton` (`CreamButton` "Menú", abajo a la izquierda) y `ConfirmDialog` (instancia de `confirm_dialog.tscn`). El letrero de nivel se agrega por código en `_ready()`. Como es un `CanvasLayer`, no le afecta la cámara.
+`CanvasLayer` (`hud.gd`) con `ScoreLabel` (el número del nivel, centrado sobre la estrella), `HintLabel` (oculto y sin uso: el juego no muestra texto de pistas), `MenuButton` (`CreamButton` con el icono de la casa; su posición definitiva la fija el script, arriba a la izquierda) y `ConfirmDialog` (instancia de `confirm_dialog.tscn`). La estrella del marcador, las bolitas de progreso, el botón de sonido y el letrero de nivel se agregan por código en `_ready()`. Como es un `CanvasLayer`, no le afecta la cámara.
 
 ### `paint_burst.tscn` — estallido
 `Node2D` (`paint_burst.gd`, `z_index = 5`) con un `ColorRect` de 260×260 y `paint_burst.gdshader`. Se instancia, se reproduce y se libera solo.
@@ -753,18 +961,21 @@ Todos son `shader_type canvas_item`. La mayoría usa **campos de distancia con s
 | Shader | Usado por | Propósito |
 |---|---|---|
 | `background.gdshader` | `background.tscn` | Fondo morado animado con degradado, puntos titilantes y piso; se dibuja en coordenadas del diseño 1280×720 y se extiende a cualquier tamaño de pantalla. |
-| `shape.gdshader` | `shape.tscn`, `paint_bucket.tscn`, `request_bubble.tscn` (`Item`) | Dibuja las 5 figuras con contorno, brillo, onda de pintura, resaltado y hover. |
+| `shape.gdshader` | `shape.tscn`, `paint_bucket.tscn`, `request_bubble.tscn` (`Item`), las figuras decorativas y los dibujos de ayuda del menú y la mano fantasma | Dibuja las 5 figuras con contorno, brillo, onda de pintura, resaltado y hover. |
 | `monster.gdshader` | `monster.tscn`, `menu_slime.tscn` | El slime: silueta orgánica, respiración, aplastamiento, sombra y **cara** (ojos, boca, mejillas). |
 | `bubble.gdshader` | `request_bubble.tscn` (`Bg`) | Globo de pensamiento. |
-| `eraser.gdshader` | `eraser.tscn` | Goma rosa y azul inclinada con resalte al pasar una figura. |
+| `eraser.gdshader` | `eraser.tscn` | Goma rosa y azul inclinada con resalte al arrastrarla sobre una figura o pasar el ratón. |
 | `paint_burst.gdshader` | `paint_burst.tscn` | Anillo expansivo + 10 chispas romboidales. |
 | `paint_drop.gdshader` | `paint_drop.tscn` | Gota esférica con brillo. |
 | `ghost_hand.gdshader` | `tutorial_ghost.tscn` (`Hand`) | Mano fantasma translúcida con brazo que se desvanece. `grab` mezcla la pose que señala con el puño. |
 | `tray.gdshader` | `shape_tray.tscn` (`Board`) | Bandeja lila con un hueco por figura; crece con el número de casillas. |
 | `palette_board.gdshader` | `color_palette.tscn` (`Board`) | Tabla de pintor de madera con un hueco por bote y el agujero del pulgar. |
-| `menu_panel.gdshader` | `main_menu.tscn` (`Panel`), `confirm_dialog.tscn` (`Panel`) | Panel crema con borde, costura punteada, puntitos y sombra. |
+| `menu_panel.gdshader` | `main_menu.tscn`, `level_select.tscn` y `confirm_dialog.tscn` (`Panel`) | Panel crema con borde, costura punteada, puntitos y sombra. |
 | `menu_button.gdshader` | `cream_button.tscn` | Botón crema con grosor, brillo en el hover y hundimiento al presionar. |
 | `title_letter.gdshader` | `animated_title.gd` (una por letra) | Recolorea el relleno de cada letra del título con colores cambiantes. |
+| `icon.gdshader` | `icons.gd` (botones, HUD, diálogos, menús) | Los 16 iconos de la interfaz, dibujados con SDF. |
+| `progress_dots.gdshader` | `hud.gd`, `scene_manager.gd` | Fila de bolitas que se llenan (doradas): aciertos del nivel y progreso de la pantalla de carga. |
+| `transition.gdshader` | `scene_manager.gd` | Iris: círculo que se cierra y se abre tapando la pantalla con el color de fondo. |
 
 ### `background.gdshader`
 **Uniforms:** `color_a` (morado oscuro `0.10, 0.08, 0.20`), `color_b` (morado medio `0.24, 0.13, 0.40`), `rect_pos` y `rect_size` (los fija `background.gd`: esquina y tamaño del rectángulo en el mundo). El shader calcula un `uv` de diseño `(rect_pos + UV * rect_size) / (1280, 720)`, que vale 0..1 dentro del área original y sigue fuera de ella, así que degradado, puntos y piso se ven igual que siempre y simplemente continúan en el espacio extra.
@@ -819,7 +1030,7 @@ Todos son `shader_type canvas_item`. La mayoría usa **campos de distancia con s
 Un rectángulo redondeado centrado en (0, −0.12) con semitamaño (0.34, 0.22) y radio 0.12, más dos círculos pequeños (r = 0.07 y 0.045) abajo a la derecha que forman la cola del globo (hacia el slime). Se combinan con `min` (unión de SDF). El contorno se logra con un segundo `smoothstep` desplazado 0.02.
 
 ### `eraser.gdshader`
-**Uniform:** `hover` (0–1).
+**Uniform:** `hover` (0–1; lo envía `eraser.gd`: el mayor entre el hover del ratón y el "restregado" sobre una figura).
 Un rectángulo redondeado rotado −0.4 rad (la rotación se aplica a las coordenadas, no al nodo). Se divide en dos bandas verticales (rosa a la izquierda, azul a la derecha, corte en `q.x = 0.10`) separadas por una línea blanca fina; una luz suave en la parte superior le da volumen. Con `hover` sube un 25 % hacia blanco y el contorno pasa de morado oscuro a blanco.
 
 ### `paint_burst.gdshader`
@@ -832,13 +1043,25 @@ Un rectángulo redondeado rotado −0.4 rad (la rotación se aplica a las coorde
 **Uniform:** `drop_color`.
 Un círculo de radio 0.38 con un degradado radial (más oscuro, ×0.78, hacia el borde) y un brillo blanco pequeño arriba a la izquierda, en (−0.12, −0.12), que lo hace parecer una gota de pintura brillante.
 
+
+### `icon.gdshader`
+**Uniforms:** `icon` (entero 0–15: elige el dibujo; ver la tabla de [icons.gd](#iconsgd)) y `tint` (color del contorno o trazo principal; azul oscuro por defecto).
+Un solo shader dibuja los 16 iconos de los menús con SDF; `fragment()` elige el icono con una cadena de `if (icon == N)`. Funciones auxiliares: `sd_box` / `sd_rbox` (caja con esquinas redondeadas), `sd_seg` (segmento con grosor), `sd_tri` (triángulo), `sd_star` (estrella de *n* puntas, de Inigo Quilez), `sparkle` (destello), `speaker` (la bocina, compartida por los iconos de sonido), `layer` (pinta una capa encima de lo que ya hay) y `filled` (forma con contorno `tint` y relleno de color). Los colores fijos (`C_GREEN`, `C_RED`, `C_YELLOW`, `C_PURPLE`, `C_SKY`, `C_WHITE`) dan el verde de la palomita y del *Jugar*, el rojo del tache, el dorado de las estrellas, etc. La flecha (13) se mece sola con `TIME`.
+
+### `progress_dots.gdshader`
+**Uniforms:** `rect_size` (tamaño del `ColorRect`, lo pasa `hud.gd`), `count` (cuántas bolitas), `filled` (cuántas están llenas) y `outline_color` (blanco).
+Divide el rectángulo en `count` celdas iguales y dibuja en cada una un círculo (radio = lo que quepa menos 3 px) con contorno de 4 px. Las primeras `filled` son **doradas** con un brillito arriba a la izquierda y opacidad completa; las demás son morado oscuro y un poco translúcidas (0.9). Es el indicador de aciertos del HUD: al subir de nivel, `count` cambia a la meta del nuevo nivel.
+
+### `transition.gdshader`
+**Uniforms:** `progress` (0 = todo visible, 1 = todo tapado; lo anima `scene_manager.gd`), `rect_size` (tamaño real del `ColorRect`, que sigue a la ventana), `center` (centro del iris, por defecto el centro de la pantalla), `cover_color` (morado oscuro del fondo), `ring_color` (dorado) y `ring_width` (10 px).
+Calcula el radio del "hueco" como `(1 − progress) · max_r`, donde `max_r` es la distancia del centro a la esquina más lejana, de modo que con `progress = 0` el hueco cubre toda la pantalla y con `1` se cierra del todo. La distancia con signo al borde del círculo (`d`, positiva fuera del hueco) da el alfa tapado (`smoothstep` con antialiasing por `fwidth`) y una franja dorada de `ring_width` px justo dentro de la zona tapada; el aro se apaga entre `progress` 0.85 y 1 para no dejar un punto al cerrarse.
 ---
 
 ## Técnicas de animación usadas
 
-**Suavizado exponencial (independiente de los FPS).** En lugar de `lerp(a, b, 0.2)`, se usa `lerp(a, b, 1.0 − exp(−k · delta))`: da el mismo resultado visual a 30 o a 144 FPS. Se usa en el seguimiento del ratón (`k = 24` en figuras, `30` en botes), en `excite` del slime (`k = 10`) en `hover` del borrador (`k = 12`) y en el hover de las figuras de la bandeja (`k = 14`).
+**Suavizado exponencial (independiente de los FPS).** En lugar de `lerp(a, b, 0.2)`, se usa `lerp(a, b, 1.0 − exp(−k · delta))`: da el mismo resultado visual a 30 o a 144 FPS. Se usa en el seguimiento del ratón (`k = 24` en figuras, `30` en botes y borrador), en `excite` del slime (`k = 10`), en el hover del borrador (`k = 14`) y en el hover de las figuras de la bandeja (`k = 14`).
 
-**Resortes subamortiguados.** Para la sensación de gelatina, `Shape` y `PaintBucket` integran a mano (Euler semiimplícito):
+**Resortes subamortiguados.** Para la sensación de gelatina, `Shape`, `PaintBucket` y `Eraser` integran a mano (Euler semiimplícito):
 
 ```
 vel += ((objetivo − valor) * rigidez − vel * amortiguación) * dt
@@ -847,9 +1070,9 @@ valor += vel * dt
 
 | Resorte | Rigidez | Amortiguación | Objetivo |
 |---|---|---|---|
-| Inclinación (`_sway`) | 170 | 7 | proporcional a la velocidad en X (máx. ±0.45 rad en figuras, ±0.5 en botes) |
+| Inclinación (`_sway`) | 170 | 7 | proporcional a la velocidad en X (máx. ±0.45 rad en figuras, ±0.5 en botes y borrador) |
 | Estiramiento (`_stretch`, solo figuras) | 190 | 8 | proporcional a `|vx| − |vy|` (máx. ±0.2) |
-| Levantada (`_lift`) | 220 | 12 | 0.12 al arrastrar figuras, `0.10 × _hover` sobre una plantilla, 0.25 con botes, 0 en reposo |
+| Levantada (`_lift`) | 220 | 12 | 0.12 al arrastrar figuras, `0.10 × _hover` sobre una plantilla, 0.25 con botes, 0.2 con el borrador, 0 en reposo |
 
 Como la amortiguación es baja respecto a la rigidez, el valor **sobrepasa y oscila** antes de asentarse: ese temblor es la gelatina. Los golpes (al agarrar, soltar o pintar) se aplican sumando impulsos directamente a `*_vel`. `dt` se limita a `0.033` para que un salto de frame no haga explotar el resorte. Estos resortes solo modifican el `ColorRect` visual, nunca el `Area2D`, así la colisión no se deforma.
 
@@ -858,40 +1081,3 @@ Como la amortiguación es baja respecto a la rigidez, el valor **sobrepasa y osc
 **Caras por parámetros continuos.** La cara no cambia de dibujo: cada estado de ánimo (`SlimeFace.Mood`) es una tabla de ocho números y cada frame los uniforms se acercan a ella con el mismo suavizado exponencial (`k = 12`). Por eso al pasar de *excitado* a *feliz* los ojos se curvan y la boca se abre gradualmente en vez de saltar. Los gestos temporales se encadenan con `play([[mood, segundos], ...])` y el parpadeo y la mirada son capas aparte (`blink`, `look`) que se suman a cualquier estado.
 
 **Tweens.** Se usan para animaciones de un solo disparo: apariciones con `TRANS_BACK` (rebote al entrar), sacudidas con `TRANS_ELASTIC`, y `tween_method` para animar uniforms de shaders (`wave`, `progress`, `body_color`).
-
----
-
-## Cambios recientes y notas conocidas
-
-**Cambios recientes**
-- **Cara del slime con shaders:** `monster.gdshader` dibuja ojos, mejillas y boca (uniforms `eye_*`, `mouth_*`, `brow`, `blink`, `look`, `blush`) y la nueva clase `SlimeFace` (`scripts/slime_face.gd`) elige y anima la cara según la acción: emocionado con una figura encima, masticando y feliz al comer, festejo al subir de nivel, triste al rechazar, sorprendido al tocarlo en el menú y con sueño tras 14 s sin actividad. Parpadea y sigue el ratón con la mirada. `Monster` y `MenuSlime` la usan; `Main` llama a `monster.celebrate()` al subir de nivel.
-- **Borrador en Android y calidad de vida:** el borrador fallaba con el dedo porque las figuras comprobaban las áreas de física, que van un frame atrasadas; ahora el soltado se calcula por distancia (grupo `drop_target`) y el borrador tiene un margen extra para los dedos. También: las figuras se limitan al área realmente visible, si el sistema cancela un toque la figura/bote se suelta sola, la mano fantasma reaparece a los **10 s** de inactividad, botón Atrás de Android, pantalla siempre encendida al jugar, vibración en celulares, botón rápido de sonido en el HUD, respeto del área segura (muescas), el menú de niveles hace scroll hasta el nivel actual y *Continuar* recupera los aciertos del nivel en curso.
-- **Tipografía y ajustes visuales propios:** fuentes `BadComic-Regular` (botones, subtítulos) y `BadComic-Italic` (títulos del diálogo de confirmación y del menú de niveles); botones del menú de 72 px de alto con separación 3, botón Menú del HUD de 72 px y triángulo más grande en `shape.gdshader`. Música propia `Menu.ogg` y `Game.ogg` en `audio/music/` (se encuentra aunque las mayúsculas del nombre no coincidan).
-- **Adaptación a distintas pantallas (Android):** `background.gd` hace que el fondo cubra toda el área visible (el shader ahora usa coordenadas del diseño), los menús y la escena de juego llevan una `Camera2D` centrada en (640, 360) para que el contenido quede al centro, `Main` pega la paleta y el borrador a los bordes en pantallas anchas, el botón Menú se ancla abajo a la izquierda y el letrero de nivel ocupa todo el ancho. Orientación horizontal por sensor en `project.godot`.
-- **Menú de niveles y guardado:** nueva escena `level_select.tscn` (+ `level_select.gd`) con una tarjeta por nivel de `GameData.STAGES` (superados con ★, actual con brillo, el resto bloqueados) y la clase estática `SaveData` que guarda en `user://shapes_save.cfg` el nivel más alto alcanzado. *Jugar* pasa a *Continuar*; `CreamButton` ganó `disabled` y `emphasized`.
-- **Sistema de sonido procedural:** nueva clase `Sound` (`sound.gd`) sobre un `SoundManager` (`sound_manager.gd`) con 13 efectos y 2 pistas de música en bucle generados por código (sin archivos), buses `Music`/`SFX`, volumen y silencio guardados, y la posibilidad de reemplazarlos o añadir los tuyos en `audio/`. Los sonidos están conectados a botones, figuras, botes, slime, menú y tutorial.
-- **Tutorial con mano fantasma:** nueva escena `tutorial_ghost.tscn` (+ `tutorial_ghost.gd` y `ghost_hand.gdshader`). Al empezar cada nivel demuestra cómo cumplir la petición: agarra la figura de la bandeja, la pinta con los botes necesarios (se ve cómo se mezclan los colores) y se la lleva al slime. Se corta con el primer clic y reaparece como ayuda a los 10 s sin clics. Para esto se añadieron `Monster.request_changed` / `is_busy()`, `ShapeTray.slot_position()`, `ColorPalette.bucket_position()` y `HUD.is_dialog_open()`; `GameData` admite `"tutorial": false` por nivel y `Main` el export `tutorial`.
-- **Slime estilo Slime Rancher:** silueta de gominola con brillo lateral, ojos ovalados oscuros con dos brillos, boca en "D" con lengua y colores de cara derivados del color del cuerpo. Las expresiones son más exageradas (ojos llorosos, lágrimas, destellos de fiesta) y se controlan con los nuevos uniforms `shine`, `tears` y `sparkle`.
-- **Confirmación al volver al menú:** nueva escena `confirm_dialog.tscn` (+ `confirm_dialog.gd`) dentro del HUD. El botón **Menú** y la tecla Esc ya no cambian de escena directamente: llaman a `HUD.request_exit()` y solo **Sí, salir** vuelve al menú.
-- **Once niveles en `GameData.STAGES`:** se añadieron *Nuevas formas*, *Naranja*, *Verde*, *Morado*, *Marrón*, *Estrellas y corazones* y *Maestro de colores* (antes eran 4). Ahora el marrón sí se pide y el nivel 9 quita figuras de la bandeja.
-- **La bandeja ofrece solo las figuras del nivel:** `ShapeTray` ya no crea las 5 figuras en `_ready()`; `set_allowed_shapes()` (llamada desde `Main._apply_stage`) las crea, quita y centra según `STAGES[n].shapes`, y `_on_shape_left` solo repone tipos permitidos.
-- **Feedback de hover en las figuras de la bandeja:** nuevo uniform `hover` en `shape.gdshader` (iluminación y halo), resorte de levantada, meneo y saltito en `shape.gd::_update_jelly()`, y cursor de manita.
-
-**Notas conocidas**
-
-- **`HintLabel` está oculto en `hud.tscn`** (`visible = false`) y `HUD.set_hint()` solo cambia el texto, sin mostrarlo, así que las pistas de cada nivel (`hint` en `STAGES`) hoy no se ven en pantalla. El texto por defecto de la escena además describe un flujo anterior ("Toca una figura para pintarla"). Para activarlo basta con quitar `visible = false` o llamar a `show()`.
-- **`food_rejected` no tiene ningún receptor.** El slime la emite al rechazar (y pone su cara triste él mismo, sin usar la señal), pero ningún otro script la escucha: es un buen punto de enganche para sonido o un contador de errores.
-- **El marrón (7)** se obtiene mezclando los tres primarios y solo se pide en los niveles 8, 9 y 11. Si el slime se come una figura marrón se vuelve marrón, y su cara se oscurece automáticamente para seguir viéndose.
-- **Las pistas de los niveles nuevos tampoco se ven** mientras `HintLabel` siga oculto (ver la primera nota): el letrero de inicio solo muestra el nombre del nivel.
-- **El tutorial fantasma solo demuestra la petición actual:** no enseña el bote "Limpiar" ni el borrador (si una figura se pinta mal, el jugador debe descubrirlo). La mano se detiene con cualquier clic izquierdo, incluso uno fuera de las figuras.
-- **El guardado solo recuerda el nivel alcanzado**, no los aciertos dentro del nivel (al continuar empieza ese nivel de nuevo desde 0). Si eliminas o reordenas niveles en `GameData`, el índice guardado se ajusta al rango, pero puede apuntar a otro nivel.
-- **Los volúmenes y las notas de `SFX`/`MUSIC` son un punto de partida** y se ajustan en `sound_manager.gd`. La música procedural tarda un par de segundos en generarse al abrir el juego (corre en un hilo), así que el primer segundo del menú puede estar en silencio. Los sonidos de la mano fantasma, del hover y del tutorial son suaves a propósito.
-- **Al iniciar, el slime hace dos peticiones seguidas:** una en `Monster._ready()` y otra cuando `Main._ready()` aplica el nivel. Es inocuo (la segunda sustituye a la primera antes del primer frame).
-- **El texto del borrador** (`"Borrador"`) está escrito directamente en `eraser.tscn`, a diferencia de los botes, cuyo rótulo sale de `GameData`.
-- **La adaptación a pantallas está pensada para formato horizontal.** El juego se diseñó para 1280×720 y el espacio extra de pantallas más anchas (20:9, etc.) se reparte a los lados: el fondo lo cubre, la paleta y el borrador se pegan a los bordes (`Main._fit_to_screen`) y el resto queda centrado. En pantallas más altas (4:3) el contenido queda centrado con fondo arriba y abajo. En celulares con muesca (*notch*) el marcador y el botón Menú podrían quedar tapados en una esquina: habría que usar `DisplayServer.get_display_safe_area()` para dejar un margen.
-- **Los límites de arrastre** usan `get_viewport_rect()`, que no considera la posición de la `Camera2D` (643, 360, 3 px a la derecha del centro). El margen de 50 px lo absorbe sin problemas.
-- `request_bubble.gd` está indentado con espacios; el resto de scripts usa tabulaciones. Funciona (cada archivo es coherente consigo mismo), pero conviene unificar.
-- El proyecto declara `Jolt Physics` como motor 3D, pero no hay ningún nodo 3D: el ajuste no tiene efecto.
-- **El hover solo se aplica a las plantillas de la bandeja** y cambia el cursor global con `Input.set_default_cursor_shape`. Si el cursor pasa directo de una figura a otra, puede quedarse un instante en flecha entre las dos (el orden de `mouse_exited` / `mouse_entered` no está garantizado). Para que también ocurra con figuras sueltas, quita la condición `is_template` en `_update_jelly()` y `_on_mouse_entered()`.
-- **El halo del hover puede recortarse en las puntas de la estrella**, porque el `Visual` mide 128×128 y la estrella ocupa casi todo. Si se nota, reduce el ancho del halo (`0.06` → `0.04`) en `shape.gdshader`.
-- **`set_allowed_shapes()` soporta que un nivel quite figuras** (las plantillas sobrantes desaparecen con `vanish()`): el nivel 9 (*Estrellas y corazones*) lo usa por primera vez al pasar de 5 figuras a 2, y el 10 vuelve a ofrecer las 5.

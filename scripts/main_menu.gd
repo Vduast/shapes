@@ -36,7 +36,6 @@ var _decor_base: Array[Vector2] = []
 
 
 func _ready() -> void:
-	_fade_in_from_splash()
 	_fit_camera()
 	get_viewport().size_changed.connect(_fit_camera)
 	randomize()
@@ -48,7 +47,7 @@ func _ready() -> void:
 	sound_button.pressed.connect(_on_sound_toggle)
 	$Panel/Buttons/HelpButton.pressed.connect(_show_help.bind(true))
 	$Panel/Buttons/QuitButton.pressed.connect(_ask_quit)
-	confirm.confirmed.connect(get_tree().quit)
+	confirm.confirmed.connect(SceneManager.quit_game)
 	$Panel/Help/BackButton.pressed.connect(_show_help.bind(false))
 	slime.poked.connect(title.jump)
 	_build_help()
@@ -205,7 +204,7 @@ func _on_levels() -> void:
 	create_tween().tween_property(panel, "position:x", panel.position.x - 640.0, 0.35) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await get_tree().create_timer(0.35).timeout
-	get_tree().change_scene_to_file(LEVELS_SCENE)
+	SceneManager.change_scene(LEVELS_SCENE, 0.3)
 
 
 func _on_play() -> void:
@@ -219,27 +218,9 @@ func _on_play() -> void:
 	create_tween().tween_property(panel, "position:x", panel.position.x - 640.0, 0.45) \
 		.set_delay(0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await get_tree().create_timer(0.7).timeout
-	get_tree().change_scene_to_file(GAME_SCENE)
+	SceneManager.change_scene(GAME_SCENE, 0.6)   # pantalla de carga más larga: es la escena pesada
 
 
 ## Aleja la cámara si la pantalla es más chica que 1280x720, para que no se recorte el menú.
 func _fit_camera() -> void:
 	ScreenFit.fit_camera($Camera2D, get_viewport())
-
-
-## Si venimos de la pantalla de inicio (que termina en negro), el menú se aclara poco a poco.
-func _fade_in_from_splash() -> void:
-	if not Splash.fade_menu:
-		return
-	Splash.fade_menu = false
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	var cover := ColorRect.new()
-	cover.color = Color.BLACK
-	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(cover)
-	add_child(layer)
-	var t := create_tween()
-	t.tween_property(cover, "color:a", 0.0, 0.45)
-	t.tween_callback(layer.queue_free)

@@ -111,14 +111,14 @@ func _play_stage(index: int) -> void:
 	t.tween_property(panel, "scale", Vector2.ONE * 0.9, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	t.tween_property(panel, "modulate:a", 0.0, 0.3)
 	await t.finished
-	get_tree().change_scene_to_file(GAME_SCENE)
+	SceneManager.change_scene(GAME_SCENE, 0.6)
 
 
 func _go_back() -> void:
 	if _busy:
 		return
 	_busy = true
-	get_tree().change_scene_to_file(MENU_SCENE)
+	SceneManager.change_scene(MENU_SCENE, 0.3)
 
 
 func _ask_reset() -> void:
