@@ -9,7 +9,7 @@ const LOGO_PATH := "res://art/godot_logo.svg"
 const BURST := preload("res://scenes/paint_burst.tscn")
 const GODOT_BLUE := Color("478cbf")
 const LOGO_POS := Vector2(640.0, 235.0)
-const LOGO_HEIGHT := 200.0
+@export var LOGO_HEIGHT := 200.0
 const SLIME_POS := Vector2(640.0, 470.0)
 const SLIME_SCALE := Vector2(0.8, 0.8)
 ## El menú lo lee para hacer su propio fundido de entrada (viene desde negro)
