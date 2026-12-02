@@ -21,6 +21,7 @@ void fragment() {
 	float aa = max(fwidth(d), 0.0001);
 
 	float cover = smoothstep(-aa, aa, d);
+	cover = max(cover, step(0.999, progress));         // cerrado del todo: sin ningún agujero en el centro
 	float ring = cover * (1.0 - smoothstep(ring_width - aa, ring_width + aa, d));
 	ring *= 1.0 - smoothstep(0.85, 1.0, progress);     // el aro se apaga al cerrarse del todo
 

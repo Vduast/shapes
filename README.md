@@ -181,6 +181,7 @@ shapes/
 | Plugin de editor habilitado | `script-ide` |
 | Motor de física 3D | `Jolt Physics` (no se usa: el juego es 2D) |
 | Driver de renderizado (Windows) | `d3d12` |
+| Color de limpieza | `rendering/environment/defaults/default_clear_color` = morado oscuro del juego (`0.10, 0.08, 0.20`), el mismo `COVER_COLOR` del `SceneManager`. Si algún frame no dibuja nada, se ve este color y **no** el gris por defecto de Godot |
 
 El proyecto **no define autoloads, grupos globales ni acciones de entrada propias** (el `SceneManager` es la escena principal, no un autoload). El sonido se usa a través de la clase estática `Sound` (`scripts/sound.gd`), que crea sola el nodo `SoundManager` y los buses de audio `Music` y `SFX` en tiempo de ejecución. El input del juego es de ratón (o toque) y se procesa dentro de cada `Area2D`; la única tecla usada es `ui_cancel` (Esc), una acción que Godot ya trae: en el juego pide volver al menú, en el menú cierra "Cómo jugar" o pide confirmar la salida, en el menú de niveles vuelve al menú y en el diálogo de confirmación cancela. En la pantalla de inicio, cualquier tecla, clic o toque la salta.
 
@@ -198,20 +199,24 @@ App (Node, scene_manager.gd)        escena principal del proyecto
 │   └── <pantalla activa>
 └── CanvasLayer (capa 100)          creado por código; por encima de todo
     ├── ColorRect (iris)            transition.gdshader: círculo que se cierra y se abre
+    ├── ColorRect (fondo sólido)    color del juego, opaco; visible solo mientras dura la carga
     └── Control (pantalla de carga) slime que rebota + bolitas de progreso (progress_dots.gdshader)
 ```
 
 Cada pantalla pide el cambio con `SceneManager.change_scene(ruta, min_loading)` y el administrador hace, en orden:
 
-1. **Cierra el iris** (0.38 s) y bloquea el input del viewport (`set_disable_input`), para que no se pulse nada en la pantalla que sale.
-2. **Pantalla de carga**: aparece el slime rebotando y las bolitas se llenan con el progreso real de `ResourceLoader.load_threaded_get_status()` (sin pasarse del tiempo mínimo `min_loading`, para que no parpadee si la escena carga al instante). La escena nueva se carga en un hilo.
-3. **Intercambio en el mismo frame**: se quita la escena vieja (`remove_child` + `queue_free`) y se instancia y agrega la nueva a `Content`. Nunca hay un árbol sin pantalla, y como el iris está cerrado el jugador no ve el cambio.
-4. **Abre el iris** (0.45 s) tras dejar que la escena nueva dibuje un par de frames (acomoda cámara y fondo) y devuelve el input.
+1. **Cierra el iris** (0.38 s) y bloquea el input del viewport (`set_disable_input`), para que no se pulse nada en la pantalla que sale. Antes de animarlo se le pasa al shader el tamaño real de la pantalla (`_prepare_iris`).
+2. **Pantalla de carga**: al terminar de cerrarse el iris se enciende un **fondo sólido** del color del juego y encima aparece el slime rebotando (al instante, sin fundido) y las bolitas.
+3. **Se quita la escena vieja** del árbol (`remove_child`): deja de procesarse y de dibujarse, así que el celular dedica todo al hilo de carga. Se guarda aparte por si la nueva falla. La escena nueva se carga en un hilo y las bolitas se llenan con el progreso real de `ResourceLoader.load_threaded_get_status()` (sin pasarse del tiempo mínimo `min_loading`, para que no parpadee si la escena carga al instante).
+4. **Instancia la nueva y borra la vieja**: se instancia la escena, se hace `queue_free()` de la vieja y se agrega la nueva a `Content`. Si la nueva no se pudo cargar, se vuelve a poner la anterior (error en consola) en vez de dejar la pantalla vacía.
+5. **Calentamiento y apertura**: la escena nueva dibuja `WARMUP_FRAMES` (4) frames tapada (cámara, fondo y el primer dibujo de sus shaders, que en celular es lo que más tarda). Entonces se quita el fondo sólido, se **abre el iris** (0.45 s) y se devuelve el input.
 
 Notas:
 - Como la escena activa ya no es `get_tree().current_scene` (ese es `App`), el código que necesita "la escena actual" usa `SceneManager.current` (p. ej. `PaintBucket._spawn_drop`).
 - Si una escena se ejecuta sola desde el editor (F6) no existe `SceneManager`: `change_scene()` cae a `get_tree().change_scene_to_file()` y todo sigue funcionando (sin transición).
 - **Al cerrar el juego** (*Salir* del menú, Esc o botón Atrás de Android → palomita) se usa `SceneManager.quit_game()`: el mismo iris y la pantalla de carga se convierten en una despedida con el slime, en vez de cerrar de golpe.
+- **Android (pasar a `Main`):** `main.tscn` es la escena más pesada (monstruo, paleta, bandeja, borrador, HUD, tutorial, varios shaders grandes). Instanciarla y dibujarla por primera vez bloquea el hilo principal, y la escena vieja seguía dibujándose debajo mientras tanto. Ahora la vieja se quita antes de cargar, hay un frame limpio antes y después de la carga, y el primer dibujo de `Main` ocurre durante los frames de calentamiento, tapado.
+- **Por qué había un fondo gris:** el gris es el color de limpieza por defecto de Godot y se ve cuando un frame no dibuja nada. Para que no pase, hay tres capas de protección: el fondo sólido de la pantalla de carga (no depende del shader del iris), el color de limpieza del motor cambiado al morado del juego (`RenderingServer.set_default_clear_color` en `_ready` y el ajuste del proyecto) y el tamaño del iris actualizado justo antes de cada uso.
 - Quien llama a `change_scene()` no debe esperar nada: el administrador ignora peticiones nuevas mientras hay una transición en curso (`SceneManager.is_changing()`).
 
 ### Árbol de la escena principal
@@ -650,7 +655,7 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 
 **Exportado:** `first_scene` (por defecto `res://scenes/splash.tscn`) — la pantalla con la que arranca el juego (entra directa, sin transición).
 
-**Constantes:** `CLOSE_TIME` (0.38 s), `OPEN_TIME` (0.45 s), `MIN_LOADING` (0.45 s, tiempo mínimo de pantalla de carga por defecto), `COVER_COLOR` (el morado oscuro del fondo del juego), `DOT_COUNT` (6 bolitas) y `DOT_SIZE` (48 px).
+**Constantes:** `CLOSE_TIME` (0.38 s), `OPEN_TIME` (0.45 s), `MIN_LOADING` (0.45 s, tiempo mínimo de pantalla de carga por defecto), `COVER_COLOR` (el morado oscuro del fondo del juego; también es el color de limpieza del motor y del fondo sólido de la carga), `DOT_COUNT` (6 bolitas), `DOT_SIZE` (48 px) y `WARMUP_FRAMES` (4, frames que la escena nueva dibuja tapada antes de abrir el iris).
 
 **Variables estáticas:** `instance` (la instancia viva; `null` si el juego se lanzó desde otra escena) y `current` (la pantalla activa, que sustituye a `get_tree().current_scene`).
 
@@ -660,13 +665,14 @@ Una **guía de puntitos** (`_draw`) marca los caminos y los puntos "corren" haci
 | `quit_game()` | *(estática)* Cierra el juego con una **animación de despedida**: la música se apaga, el iris se cierra, el slime rebota (`BYE_TIME` = 1.1 s) con el jingle `happy`, se encoge hasta desaparecer con un destello (`Icons.SPARKLE`) y el sonido `pop`, y entonces llama a `get_tree().quit()`. Sin `SceneManager` cierra directo. |
 | `_quit()` | La secuencia de despedida de arriba (reutiliza la pantalla de carga sin las bolitas). Bloquea el input mientras dura. |
 | `is_changing()` | *(estática)* `true` mientras hay una transición en curso (cambio de escena o despedida). |
-| `_ready()` | Guarda `instance`, crea el nodo `Content`, arma la capa de transición por código (`_build_overlay`) e instancia `first_scene` como hija de `Content`. |
-| `_build_overlay()` | Crea un `CanvasLayer` (capa 100) con el iris (`ColorRect` + `transition.gdshader`, que ignora el ratón salvo durante la transición) y la pantalla de carga: un `Icons.SLIME` de 150 px y una fila de bolitas (`progress_dots.gdshader`), sin texto. |
+| `_ready()` | Guarda `instance`, pone `COVER_COLOR` como color de limpieza del motor (`RenderingServer.set_default_clear_color`), crea el nodo `Content`, arma la capa de transición por código (`_build_overlay`) e instancia `first_scene` como hija de `Content`. |
+| `_build_overlay()` | Crea un `CanvasLayer` (capa 100) con el iris (`ColorRect` + `transition.gdshader`, que ignora el ratón salvo durante la transición), un `ColorRect` de **fondo sólido** (`_backdrop`, oculto hasta que se necesita) y la pantalla de carga: un `Icons.SLIME` de 150 px y una fila de bolitas (`progress_dots.gdshader`), sin texto. |
 | `_process(delta)` | Con la pantalla de carga visible, hace rebotar el slime (`|sin(t · 4.5)|`, 56 px) y lo aplasta al caer, con el pivote en sus pies. |
-| `_change(path, min_loading)` | Corre la secuencia de 4 pasos: cierra el iris, muestra la carga (`_load`), quita la escena vieja e instancia la nueva en el mismo frame, espera 2 frames y abre el iris. Ignora la petición si ya hay un cambio en curso. |
+| `_change(path, min_loading)` | Corre la secuencia: cierra el iris, pone el fondo sólido y la carga, **quita la escena vieja del árbol**, carga la nueva en un hilo (`_load`), la instancia y borra la vieja (si falla, restaura la vieja), espera `WARMUP_FRAMES` frames tapada, quita el fondo sólido y abre el iris. Ignora la petición si ya hay un cambio en curso. |
 | `_load(path, min_loading)` | Pide la carga en un hilo (`ResourceLoader.load_threaded_request`), llena las bolitas con `min(progreso real, tiempo / min_loading)` y termina cuando la escena está lista **y** pasó el tiempo mínimo. Si la carga en hilo falla, usa `load()`. |
 | `_animate_iris(from, to, time, ease)` | Anima el uniform `progress` del iris con `tween_method` (`TRANS_CUBIC`). |
-| `_set_loading_visible(value)` | Muestra u oculta la pantalla de carga con un fundido de 0.15 s. |
+| `_set_loading_visible(value, fade = true)` | Muestra u oculta la pantalla de carga; con `fade` el cambio es un fundido de 0.15 s (al mostrarla en `_change` se usa `fade = false`: aparece de golpe). Guarda el `Tween` y cancela el anterior, para que dos fundidos no peleen por el mismo alfa. |
+| `_prepare_iris()` | Pasa al shader el tamaño real de la pantalla (`get_visible_rect().size`), pone `progress` en 0, muestra el iris y le activa el bloqueo del ratón. La usan `_change` y `_quit`. |
 
 ---
 
@@ -1054,7 +1060,7 @@ Divide el rectángulo en `count` celdas iguales y dibuja en cada una un círculo
 
 ### `transition.gdshader`
 **Uniforms:** `progress` (0 = todo visible, 1 = todo tapado; lo anima `scene_manager.gd`), `rect_size` (tamaño real del `ColorRect`, que sigue a la ventana), `center` (centro del iris, por defecto el centro de la pantalla), `cover_color` (morado oscuro del fondo), `ring_color` (dorado) y `ring_width` (10 px).
-Calcula el radio del "hueco" como `(1 − progress) · max_r`, donde `max_r` es la distancia del centro a la esquina más lejana, de modo que con `progress = 0` el hueco cubre toda la pantalla y con `1` se cierra del todo. La distancia con signo al borde del círculo (`d`, positiva fuera del hueco) da el alfa tapado (`smoothstep` con antialiasing por `fwidth`) y una franja dorada de `ring_width` px justo dentro de la zona tapada; el aro se apaga entre `progress` 0.85 y 1 para no dejar un punto al cerrarse.
+Calcula el radio del "hueco" como `(1 − progress) · max_r`, donde `max_r` es la distancia del centro a la esquina más lejana, de modo que con `progress = 0` el hueco cubre toda la pantalla y con `1` se cierra del todo. La distancia con signo al borde del círculo (`d`, positiva fuera del hueco) da el alfa tapado (`smoothstep` con antialiasing por `fwidth`) y una franja dorada de `ring_width` px justo dentro de la zona tapada; el aro se apaga entre `progress` 0.85 y 1 para no dejar un punto al cerrarse. Con `progress ≥ 0.999` el alfa se fuerza a 1: sin eso quedaba un agujero de ~1 px en el centro (ahí `d ≈ 0` y el `smoothstep` da 0.5).
 ---
 
 ## Técnicas de animación usadas

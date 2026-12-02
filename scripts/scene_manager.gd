@@ -32,6 +32,9 @@ const DOT_SIZE := 48.0
 const SLIME_SIZE := 150.0
 ## Cuánto rebota el slime (s) en la despedida antes de desaparecer
 const BYE_TIME := 1.1
+## Frames que la escena nueva dibuja tapada antes de abrir el iris. En el celular el primer dibujo
+## de una escena pesada (compilar shaders, subir texturas) tarda: así ese tirón pasa escondido.
+const WARMUP_FRAMES := 4
 
 ## La instancia viva (null si el juego se lanzó desde otra escena)
 static var instance: SceneManager = null
@@ -41,7 +44,9 @@ static var current: Node = null
 var _content: Node
 var _iris: ColorRect
 var _iris_mat: ShaderMaterial
+var _backdrop: ColorRect   # fondo sólido opaco bajo la pantalla de carga (no depende del shader del iris)
 var _loading: Control
+var _loading_tween: Tween
 var _slime: ColorRect
 var _dots: ColorRect
 var _dots_mat: ShaderMaterial
@@ -76,6 +81,9 @@ static func is_changing() -> bool:
 func _ready() -> void:
 	instance = self
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Si por cualquier motivo algún frame no dibuja nada, el motor mostraría su gris por defecto:
+	# se cambia por el color de fondo del juego.
+	RenderingServer.set_default_clear_color(COVER_COLOR)
 	_content = Node.new()
 	_content.name = "Content"
 	add_child(_content)
@@ -119,6 +127,15 @@ func _build_overlay() -> void:
 	_iris.visible = false
 	_iris.resized.connect(func(): _iris_mat.set_shader_parameter("rect_size", _iris.size))
 	layer.add_child(_iris)
+
+	# Fondo sólido: se muestra desde que el iris termina de cerrarse hasta que empieza a abrirse.
+	# Así la pantalla de carga nunca depende de que el shader del iris dibuje bien.
+	_backdrop = ColorRect.new()
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.color = COVER_COLOR
+	_backdrop.visible = false
+	layer.add_child(_backdrop)
 
 	# Pantalla de carga: sin texto (los niños aún no leen). Slime que rebota + bolitas
 	_loading = Control.new()
@@ -170,17 +187,32 @@ func _animate_iris(from: float, to: float, time: float, ease_type: Tween.EaseTyp
 	await t.finished
 
 
-func _set_loading_visible(value: bool) -> void:
+func _set_loading_visible(value: bool, fade: bool = true) -> void:
+	if _loading_tween != null and _loading_tween.is_valid():
+		_loading_tween.kill()   # evita dos fundidos peleando por el mismo alpha
 	if value:
 		_t = 0.0
-		_loading.modulate.a = 0.0
 		_loading.visible = true
-		create_tween().tween_property(_loading, "modulate:a", 1.0, 0.15)
+		if fade:
+			_loading.modulate.a = 0.0
+			_loading_tween = create_tween()
+			_loading_tween.tween_property(_loading, "modulate:a", 1.0, 0.15)
+		else:
+			_loading.modulate.a = 1.0
 	else:
-		var t := create_tween()
-		t.tween_property(_loading, "modulate:a", 0.0, 0.15)
-		await t.finished
-		_loading.visible = false
+		_loading_tween = create_tween()
+		_loading_tween.tween_property(_loading, "modulate:a", 0.0, 0.15)
+		await _loading_tween.finished
+		if _loading.modulate.a <= 0.01:
+			_loading.visible = false
+
+
+## Pasa al iris el tamaño real de la pantalla justo antes de usarlo (no depende solo de `resized`)
+func _prepare_iris() -> void:
+	_iris_mat.set_shader_parameter("rect_size", get_viewport().get_visible_rect().size)
+	_set_iris(0.0)
+	_iris.visible = true
+	_iris.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _change(path: String, min_loading: float) -> void:
@@ -193,37 +225,49 @@ func _change(path: String, min_loading: float) -> void:
 	get_viewport().set_disable_input(true)   # nada de clics a la escena que se va
 
 	# 1) Se cierra el iris
-	_set_iris(0.0)
-	_iris.visible = true
-	_iris.mouse_filter = Control.MOUSE_FILTER_STOP
+	_prepare_iris()
 	await _animate_iris(0.0, 1.0, CLOSE_TIME, Tween.EASE_IN)
 
-	# 2) Pantalla de carga mientras la escena nueva se carga en un hilo
-	_set_loading_visible(true)
+	# 2) Pantalla de carga sobre un fondo sólido (visible al instante: el iris ya tapa todo)
+	_set_iris(1.0)
+	_backdrop.visible = true
+	_set_loading_visible(true, false)
 	_dots_mat.set_shader_parameter("filled", 0.0)
-	var packed: PackedScene = await _load(path, min_loading)
 
-	# 3) Se quita la escena vieja y se instancia la nueva, en el mismo frame
+	# La escena vieja se QUITA del árbol ya (deja de procesarse y de dibujarse) para que el
+	# celular dedique todo al hilo de carga. Se guarda aparte por si la nueva no carga.
 	var old := current
+	if is_instance_valid(old):
+		_content.remove_child(old)
+	current = null
+	await get_tree().process_frame   # deja presentar un frame con la pantalla de carga limpia
+
+	var packed: PackedScene = await _load(path, min_loading)
+	await get_tree().process_frame   # que se vean las bolitas llenas antes del tirón de instanciar
+
+	# 3) Se instancia la nueva (tapada) y se borra la vieja
 	var scene: Node = null
 	if packed != null:
 		scene = packed.instantiate()
-	if is_instance_valid(old):
-		_content.remove_child(old)
-		old.queue_free()
 	if scene != null:
+		if is_instance_valid(old):
+			old.queue_free()
 		_content.add_child(scene)
 		current = scene
 	else:
+		# Si no se pudo cargar, se vuelve a poner la escena anterior (mejor que dejar la pantalla vacía)
 		push_error("SceneManager: no se pudo cargar " + path)
-		current = null
+		if is_instance_valid(old):
+			_content.add_child(old)
+			current = old
 
-	# La escena nueva dibuja un par de frames tapada (acomoda cámara, fondo, etc.)
-	await get_tree().process_frame
-	await get_tree().process_frame
+	# La escena nueva dibuja unos frames tapada (cámara, fondo, primer dibujo de shaders...)
+	for i in WARMUP_FRAMES:
+		await get_tree().process_frame
 
-	# 4) Se abre el iris
+	# 4) Se abre el iris (el fondo sólido se quita: desde aquí tapa el propio iris)
 	Sound.play("whoosh", 1.2, -6.0)
+	_backdrop.visible = false
 	_set_loading_visible(false)
 	await _animate_iris(1.0, 0.0, OPEN_TIME, Tween.EASE_OUT)
 	_iris.visible = false
@@ -241,10 +285,10 @@ func _quit() -> void:
 	get_viewport().set_disable_input(true)
 	Sound.stop_music(0.9)
 
-	_set_iris(0.0)
-	_iris.visible = true
-	_iris.mouse_filter = Control.MOUSE_FILTER_STOP
+	_prepare_iris()
 	await _animate_iris(0.0, 1.0, CLOSE_TIME + 0.1, Tween.EASE_IN)
+	_set_iris(1.0)
+	_backdrop.visible = true
 
 	_dots.visible = false          # no hay nada que cargar: solo el slime
 	_bounce = true
